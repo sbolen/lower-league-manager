@@ -127,7 +127,7 @@ const seasons = await dbAll<{
                   <td>
                     {season.points_win} / {season.points_draw} / {season.points_loss}
                   </td>
-                  <td>
+                  <td class="cell-wrap">
                     {parseTiebreakersJson(season.tiebreakers)
                       .map((key) => tiebreakerLabel(key))
                       .join(" → ") || "Points only"}

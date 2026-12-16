@@ -269,7 +269,8 @@ h1 {
 }
 
 .admin-nav {
-  flex: 1 1 20rem;
+  flex: 1 1 100%;
+  order: 3;
 }
 
 .admin-nav-list {
@@ -305,12 +306,17 @@ h1 {
 
 .admin-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
 }
 
-.admin-nav-toggle {
+.admin-header-actions .btn-small {
+  white-space: nowrap;
+}
+
+.admin-nav-toggle.btn {
   display: none;
 }
 
@@ -329,7 +335,16 @@ h1 {
     height: 1.75rem;
   }
 
-  .admin-nav-toggle {
+  .admin-header-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .admin-header-actions .btn-small {
+    padding-inline: 0.65rem;
+  }
+
+  .admin-nav-toggle.btn {
     display: inline-flex;
   }
 
@@ -653,6 +668,7 @@ input[type="checkbox"] {
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   background: var(--color-surface);
@@ -866,6 +882,7 @@ input[type="checkbox"] {
   font: inherit;
   font-weight: 700;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1383,6 +1400,17 @@ input[type="file"].form-control {
 }
 
 @media (max-width: 48rem) {
+  .data-table th,
+  .data-table td {
+    white-space: nowrap;
+  }
+
+  .data-table td.cell-wrap {
+    min-width: 14rem;
+    max-width: 14rem;
+    white-space: normal;
+  }
+
   .event-add-grid {
     grid-template-columns: 1fr;
   }
@@ -1468,6 +1496,15 @@ input[type="file"].form-control {
 }
 
 @media (max-width: 34rem) {
+  .detail-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .detail-list dd + dt {
+    margin-top: 0.5rem;
+  }
+
   .event-row {
     grid-template-columns: minmax(0, 1fr) 1.35rem 3rem 1.35rem minmax(0, 1fr);
     gap: 0.3rem;
