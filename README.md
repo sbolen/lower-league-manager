@@ -111,6 +111,14 @@ teams, competition entries, players, squad members, fixtures/results, and player
 derived `team_match_stats` view and admin auth tables. See [docs/database.md](./docs/database.md) for
 the full table reference, constraints, and remote migration workflow.
 
+### Stats engine
+
+Standings and season aggregates are calculated in pure TypeScript from entered results and box
+scores — no precomputed standings tables. The engine supports configurable points values,
+configurable tiebreaker order (goal difference, goals scored, head-to-head, wins, fewest losses,
+fair play), recent form, and player/team season totals. See [docs/stats.md](./docs/stats.md) for the
+formulas, inputs, and test coverage.
+
 ### Admin
 
 Visit `/admin` to sign in and manage seasons, competitions/divisions, venues, teams, players,
@@ -178,7 +186,7 @@ will be documented as the project matures.
       players, venues, fixtures/results, player match stats, and team match stats.
 - [x] **Milestone 3** — Admin authentication and admin flow for managing seasons, divisions, venues,
       teams, players, rosters, fixtures, results, and player box scores.
-- [ ] **Milestone 4** — Standings and stat aggregation with unit tests.
+- [x] **Milestone 4** — Standings and stat aggregation with unit tests.
 - [ ] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, and the sortable
       League Table.
 - [ ] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
