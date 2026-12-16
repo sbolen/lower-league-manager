@@ -184,7 +184,7 @@ if (Astro.request.method === "POST") {
         db.prepare("DELETE FROM match_live_state WHERE match_id = ?").bind(matchId),
       ]);
       return Astro.redirect(
-        adminRedirectUrl(`/admin/matches/${matchId}`, { notice: "Live session cancelled." }),
+        adminRedirectUrl(`/admin/matches/${matchId}`, { notice: "Live session canceled." }),
         303,
       );
     } catch (error) {

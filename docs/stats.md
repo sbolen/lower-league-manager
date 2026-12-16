@@ -16,7 +16,7 @@ import {
 ## Completed matches only
 
 All three calculations ignore any match that is not `completed`, has a missing score, has a
-non-integer or negative score, or pairs a team with itself. Scheduled, postponed, and cancelled
+non-integer or negative score, or pairs a team with itself. Scheduled, postponed, and canceled
 fixtures therefore have no effect on tables, form, or player totals.
 
 ## Team season stats

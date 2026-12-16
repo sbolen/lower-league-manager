@@ -18,7 +18,7 @@ const statusLabels: Record<string, string> = {
   live: "Live",
   completed: "Full time",
   postponed: "Postponed",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 const timelineItems = snapshot
@@ -30,7 +30,7 @@ const timelineItems = snapshot
   title={snapshot ? `${snapshot.homeTeamName} vs ${snapshot.awayTeamName}` : "Match not found"}
   description={
     snapshot
-      ? `Live matchday centre for ${snapshot.homeTeamName} vs ${snapshot.awayTeamName}.`
+      ? `Live matchday center for ${snapshot.homeTeamName} vs ${snapshot.awayTeamName}.`
       : undefined
   }
   active="live"
@@ -51,7 +51,7 @@ const timelineItems = snapshot
     <div class="stack-lg" data-live-match data-match-id={snapshot.id}>
       <div class="page-header">
         <div>
-          <h1 class="page-title">Match centre</h1>
+          <h1 class="page-title">Match Center</h1>
           <p>
             {snapshot.seasonName} · {snapshot.competitionName}
             {snapshot.matchweek ? ` · Matchweek ${snapshot.matchweek}` : ""}

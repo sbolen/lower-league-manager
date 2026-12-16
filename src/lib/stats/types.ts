@@ -104,7 +104,7 @@ export interface PlayerSeasonStatsInput {
 
 /**
  * Return only finished matches that carry two valid non-negative integer scores.
- * Scheduled, postponed, cancelled, incomplete, and self-referential fixtures are ignored.
+ * Scheduled, postponed, canceled, incomplete, and self-referential fixtures are ignored.
  */
 export function getCompletedMatches(matches: MatchInput[]): CompletedMatch[] {
   return matches.filter((match): match is CompletedMatch => {

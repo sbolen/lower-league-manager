@@ -11,8 +11,8 @@ colors:
   warm-paper: "#f5f4ee"
   chalk: "#ffffff"
   ink: "#17231d"
-  moss-grey: "#4f6057"
-  rule-grey: "#d6ddd7"
+  moss-gray: "#4f6057"
+  rule-gray: "#d6ddd7"
   ink-on-pitch: "#08120c"
   night-paper: "#0f1713"
   night-surface: "#16221c"
@@ -104,7 +104,7 @@ components:
     rounded: "{rounded.md}"
     padding: "1.25rem 1.4rem"
   site-footer:
-    textColor: "{colors.moss-grey}"
+    textColor: "{colors.moss-gray}"
     padding: "1.5rem 0"
   link:
     textColor: "{colors.pitch-green}"
@@ -146,8 +146,8 @@ A grounded pitch-and-paper palette: forest green ink on warm off-white paper, wi
 - **Warm Paper** (`#f5f4ee` light / `#0f1713` dark, `warm-paper` / `night-paper`): page background in both color schemes.
 - **Chalk** (`#ffffff` light / `#16221c` dark, `chalk` / `night-surface`): cards, header, and raised content surfaces; in light mode it also serves as light text on green fills.
 - **Ink** (`#17231d` light / `#edf4ef` dark, `ink` / `night-ink`): primary body and heading text.
-- **Moss Grey** (`#4f6057` light / `#b3c5ba` dark, `moss-grey` / `night-moss`): secondary copy, lead paragraphs, and footer text.
-- **Rule Grey** (`#d6ddd7` light / `#2b3d33` dark, `rule-grey` / `night-rule`): 1px borders around cards and callouts, plus header and footer dividers.
+- **Moss Gray** (`#4f6057` light / `#b3c5ba` dark, `moss-gray` / `night-moss`): secondary copy, lead paragraphs, and footer text.
+- **Rule Gray** (`#d6ddd7` light / `#2b3d33` dark, `rule-gray` / `night-rule`): 1px borders around cards and callouts, plus header and footer dividers.
 
 ### Focus
 
@@ -197,7 +197,7 @@ Spacing follows a compact rem rhythm: 0.4rem, 0.5rem, 0.75rem, 1rem, 1.25rem, 1.
 
 ## Elevation & Depth
 
-Depth is **flat and tonal**. Hierarchy comes from three layers — warm paper page, chalk or night-surface card, and soft green callout tint — each separated by a 1px rule-grey border rather than shadow. The only shadow in the system is a hairline lift on feature cards.
+Depth is **flat and tonal**. Hierarchy comes from three layers — warm paper page, chalk or night-surface card, and soft green callout tint — each separated by a 1px rule-gray border rather than shadow. The only shadow in the system is a hairline lift on feature cards.
 
 **Shadow Vocabulary:**
 
@@ -209,24 +209,24 @@ Focus is an outline, not elevation: a 3px solid ember (or ember-bright in dark m
 
 **The Hairline Lift Rule.** The only permitted shadow is `0 1px 2px rgb(0 0 0 / 4%)` on feature cards. Never add ambient, floating, modal, or glow shadows; use borders and tonal surfaces for every other layer.
 
-**The Tint, Not Stripe Rule.** Callouts use a full 1px rule-grey border and a pitch-green-soft background tint. Never mark a callout or card with a colored left-side stripe.
+**The Tint, Not Stripe Rule.** Callouts use a full 1px rule-gray border and a pitch-green-soft background tint. Never mark a callout or card with a colored left-side stripe.
 
 ## Shapes
 
-The shape language is **modest and rule-bound**: gently rounded rectangles framed by solid 1px rule-grey borders. Radii stay small enough to feel like a printed ledger rather than an app template.
+The shape language is **modest and rule-bound**: gently rounded rectangles framed by solid 1px rule-gray borders. Radii stay small enough to feel like a printed ledger rather than an app template.
 
 - `xs` — 0.45rem — brand mark (favicon) inside the header.
 - `sm` — 0.5rem — skip link and small controls.
 - `md` — 0.75rem — callouts and notices.
 - `lg` — 0.9rem — feature cards.
 
-Borders are always 1px solid `rule-grey` (`#d6ddd7`) in light mode or `night-rule` (`#2b3d33`) in dark mode. The skip link uses the same rounded form at 0.5rem. Nothing is clipped; there are no pill or capsule containers in the system, and the only stroke thicker than 1px is the 3px focus outline.
+Borders are always 1px solid `rule-gray` (`#d6ddd7`) in light mode or `night-rule` (`#2b3d33`) in dark mode. The skip link uses the same rounded form at 0.5rem. Nothing is clipped; there are no pill or capsule containers in the system, and the only stroke thicker than 1px is the 3px focus outline.
 
 ### Named Rules
 
 **The Ledger Corner Rule.** Corners stay between 0.45rem and 0.9rem using the exact `xs`–`lg` radius tokens. Do not use pill shapes, heavily rounded cards, or sharp 0px corners.
 
-**The 1px Rule Rule.** Every framed surface is defined by a 1px solid rule-grey (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.
+**The 1px Rule Rule.** Every framed surface is defined by a 1px solid rule-gray (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.
 
 ## Components
 
@@ -236,7 +236,7 @@ Borders are always 1px solid `rule-grey` (`#d6ddd7`) in light mode or `night-rul
 
 ### Site Header and Brand
 
-**Character:** a quiet masthead, like the top rule of a ledger page. The header has a chalk (`--color-surface`) background, a 1px bottom border in rule-grey, and a minimum height of 4rem. The brand is an inline-flex link with 0.65rem gap, minimum height 2.75rem, 1.05rem/750 text with -0.01em tracking, and ink color that does not change on hover. Its 2rem square mark (the pitch-line favicon) uses a 0.45rem radius. There is no navigation menu yet; when added, links use the link color and keep the 3px ember focus outline.
+**Character:** a quiet masthead, like the top rule of a ledger page. The header has a chalk (`--color-surface`) background, a 1px bottom border in rule-gray, and a minimum height of 4rem. The brand is an inline-flex link with 0.65rem gap, minimum height 2.75rem, 1.05rem/750 text with -0.01em tracking, and ink color that does not change on hover. Its 2rem square mark (the pitch-line favicon) uses a 0.45rem radius. There is no navigation menu yet; when added, links use the link color and keep the 3px ember focus outline.
 
 ### Eyebrow
 
@@ -244,26 +244,26 @@ Borders are always 1px solid `rule-grey` (`#d6ddd7`) in light mode or `night-rul
 
 ### Feature Card
 
-**Character:** a plain index card — readable at a glance, never loud. Chalk or night-surface background, 1px rule-grey/night-rule border, 0.9rem radius, padding 1.25rem 1.3rem, and the single hairline `card-lift` shadow. The title is 1.05rem/700 at line-height 1.3 with a 0.4rem gap above supporting copy; supporting copy is 0.96rem in moss-grey with no bottom margin. Cards are informational list items, not interactive, so they have no hover or active styling. Cards sit in the auto-fitting feature grid with 1rem gaps and no nested cards.
+**Character:** a plain index card — readable at a glance, never loud. Chalk or night-surface background, 1px rule-gray/night-rule border, 0.9rem radius, padding 1.25rem 1.3rem, and the single hairline `card-lift` shadow. The title is 1.05rem/700 at line-height 1.3 with a 0.4rem gap above supporting copy; supporting copy is 0.96rem in moss-gray with no bottom margin. Cards are informational list items, not interactive, so they have no hover or active styling. Cards sit in the auto-fitting feature grid with 1rem gaps and no nested cards.
 
 ### Callout
 
-**Character:** a margin note with a soft green wash. Pitch-green-soft (`#e4f0e8` light / `#1b3327` dark) background, full 1px rule-grey border, 0.75rem radius, padding 1.25rem 1.4rem. Its title is 1.1rem/700 at line-height 1.3 with a 0.4rem gap above body copy. The callout uses a full border and tint — never a colored left stripe. No hover or active states.
+**Character:** a margin note with a soft green wash. Pitch-green-soft (`#e4f0e8` light / `#1b3327` dark) background, full 1px rule-gray border, 0.75rem radius, padding 1.25rem 1.4rem. Its title is 1.1rem/700 at line-height 1.3 with a 0.4rem gap above body copy. The callout uses a full border and tint — never a colored left stripe. No hover or active states.
 
 ### Site Footer
 
-**Character:** the ledger's closing rule. A 1px top border in rule-grey/night-rule, 1.5rem block padding, and 0.875rem moss-grey text. The inner row uses flex-wrap with space-between alignment and a 0.5rem 1.5rem gap; each line is a plain paragraph with no margin. Links inside the footer, when added, follow the standard link tokens.
+**Character:** the ledger's closing rule. A 1px top border in rule-gray/night-rule, 1.5rem block padding, and 0.875rem moss-gray text. The inner row uses flex-wrap with space-between alignment and a 0.5rem 1.5rem gap; each line is a plain paragraph with no margin. Links inside the footer, when added, follow the standard link tokens.
 
 ### Not Yet Built
 
-Buttons, form inputs, chips, and data tables are not implemented in the placeholder site. When the admin area and public pages introduce them, build from the tokens above: pitch-green fill with chalk text for primary actions; chalk/night-surface with a 1px rule-grey border and 0.5rem–0.75rem radius for secondary controls and inputs; moss-grey helper text; the 3px ember focus outline with 2px offset; and tabular numerals in tables. Re-run `/impeccable document` once those components exist.
+Buttons, form inputs, chips, and data tables are not implemented in the placeholder site. When the admin area and public pages introduce them, build from the tokens above: pitch-green fill with chalk text for primary actions; chalk/night-surface with a 1px rule-gray border and 0.5rem–0.75rem radius for secondary controls and inputs; moss-gray helper text; the 3px ember focus outline with 2px offset; and tabular numerals in tables. Re-run `/impeccable document` once those components exist.
 
 ## Do's and Don'ts
 
 ### Do:
 
 - **Do** use pitch-green (`#12613a`) in light mode and pitch-green-bright (`#6fd19a`) in dark mode as the only accent hue, for links, brand mark, eyebrow, and primary actions.
-- **Do** keep the page on warm-paper (`#f5f4ee` / `#0f1713`) and content surfaces on chalk (`#ffffff`) or night-surface (`#16221c`), separated by 1px rule-grey (`#d6ddd7`) or night-rule (`#2b3d33`) borders.
+- **Do** keep the page on warm-paper (`#f5f4ee` / `#0f1713`) and content surfaces on chalk (`#ffffff`) or night-surface (`#16221c`), separated by 1px rule-gray (`#d6ddd7`) or night-rule (`#2b3d33`) borders.
 - **Do** keep corner radii within the `xs`–`lg` scale (0.45rem, 0.5rem, 0.75rem, 0.9rem).
 - **Do** show a 3px solid ember (`#c2410c` light / `#fbbf24` dark) outline with 2px offset on every `:focus-visible` element.
 - **Do** keep the single hairline shadow `0 1px 2px rgb(0 0 0 / 4%)` on feature cards only.

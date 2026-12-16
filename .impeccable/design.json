@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-16T19:33:53.579Z",
+  "generatedAt": "2026-12-16T20:35:32.862Z",
   "title": "Design System: Lower League Manager",
   "extensions": {
     "colorMeta": {
@@ -139,9 +139,9 @@
           "#eaf0ed"
         ]
       },
-      "moss-grey": {
+      "moss-gray": {
         "role": "neutral",
-        "displayName": "Moss Grey",
+        "displayName": "Moss Gray",
         "canonical": "#4f6057",
         "tonalRamp": [
           "#080c0a",
@@ -154,9 +154,9 @@
           "#eaf0ed"
         ]
       },
-      "rule-grey": {
+      "rule-gray": {
         "role": "neutral",
-        "displayName": "Rule Grey",
+        "displayName": "Rule Gray",
         "canonical": "#d6ddd7",
         "tonalRamp": [
           "#0a0c0a",
@@ -445,7 +445,7 @@
       },
       {
         "name": "The Tint, Not Stripe Rule",
-        "body": "Callouts use a full 1px rule-grey border and a pitch-green-soft background tint. Never mark a callout or card with a colored left-side stripe.",
+        "body": "Callouts use a full 1px rule-gray border and a pitch-green-soft background tint. Never mark a callout or card with a colored left-side stripe.",
         "section": "elevation"
       },
       {
@@ -455,13 +455,13 @@
       },
       {
         "name": "The 1px Rule Rule",
-        "body": "Every framed surface is defined by a 1px solid rule-grey (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.",
+        "body": "Every framed surface is defined by a 1px solid rule-gray (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.",
         "section": "shapes"
       }
     ],
     "dos": [
       "use pitch-green (`#12613a`) in light mode and pitch-green-bright (`#6fd19a`) in dark mode as the only accent hue, for links, brand mark, eyebrow, and primary actions.",
-      "keep the page on warm-paper (`#f5f4ee` / `#0f1713`) and content surfaces on chalk (`#ffffff`) or night-surface (`#16221c`), separated by 1px rule-grey (`#d6ddd7`) or night-rule (`#2b3d33`) borders.",
+      "keep the page on warm-paper (`#f5f4ee` / `#0f1713`) and content surfaces on chalk (`#ffffff`) or night-surface (`#16221c`), separated by 1px rule-gray (`#d6ddd7`) or night-rule (`#2b3d33`) borders.",
       "keep corner radii within the `xs`–`lg` scale (0.45rem, 0.5rem, 0.75rem, 0.9rem).",
       "show a 3px solid ember (`#c2410c` light / `#fbbf24` dark) outline with 2px offset on every `:focus-visible` element.",
       "keep the single hairline shadow `0 1px 2px rgb(0 0 0 / 4%)` on feature cards only.",

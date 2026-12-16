@@ -20,7 +20,7 @@ const statusLabels: Record<LiveSnapshot["status"], string> = {
   live: "Live",
   completed: "Full time",
   postponed: "Postponed",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 function createEventIcon(icon: "goal" | "yellow_card" | "red_card"): HTMLElement {

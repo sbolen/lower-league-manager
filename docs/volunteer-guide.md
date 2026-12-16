@@ -110,7 +110,7 @@ On a match page, use the **Result** section:
 
 - Set **Status** to **Completed**.
 - Enter both **Home score** and **Away score** (whole numbers, zero or more).
-- For scheduled, postponed, or cancelled matches, leave the scores blank — completing the form will
+- For scheduled, postponed, or canceled matches, leave the scores blank — completing the form will
   clear scores that do not apply.
 - Choose **Save match**.
 

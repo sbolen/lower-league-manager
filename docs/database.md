@@ -142,17 +142,17 @@ Season roster entries linking a player to a team for a season, with an optional 
 
 Fixtures and results in one table. A fixture becomes a result when it is marked `completed`.
 
-| Column                         | Notes                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `id`                           | Primary key                                                                               |
-| `competition_id`               | References `competitions(id)`; deletes cascade                                            |
-| `matchweek`                    | Optional positive integer                                                                 |
-| `home_team_id`, `away_team_id` | References `teams(id)`; must differ                                                       |
-| `venue_id`                     | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted                 |
-| `kickoff_at`                   | ISO-8601 date-time                                                                        |
-| `status`                       | `scheduled` (default), `completed`, `postponed`, or `cancelled`                           |
-| `home_score`, `away_score`     | Non-negative integers; required for `completed` and must be `NULL` for every other status |
-| `notes`                        | Optional free text                                                                        |
+| Column                         | Notes                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `id`                           | Primary key                                                                                            |
+| `competition_id`               | References `competitions(id)`; deletes cascade                                                         |
+| `matchweek`                    | Optional positive integer                                                                              |
+| `home_team_id`, `away_team_id` | References `teams(id)`; must differ                                                                    |
+| `venue_id`                     | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted                              |
+| `kickoff_at`                   | ISO-8601 date-time                                                                                     |
+| `status`                       | `scheduled` (default), `completed`, `postponed`, or `cancelled` (legacy token displayed as "Canceled") |
+| `home_score`, `away_score`     | Non-negative integers; required for `completed` and must be `NULL` for every other status              |
+| `notes`                        | Optional free text                                                                                     |
 
 ### `player_match_stats`
 
@@ -182,7 +182,7 @@ A derived view, not a stored table. It produces two rows per completed match (ho
 `points` uses the season's `points_win`/`points_draw`/`points_loss`, and `clean_sheet` is `1` when
 `goals_against = 0`. Because the view is derived, entering or editing a result — or changing a
 season's scoring values — updates team match stats and all downstream team aggregates automatically.
-Scheduled, postponed, and cancelled fixtures are excluded.
+Scheduled, postponed, and canceled fixtures are excluded.
 
 ### `admin_sessions`
 
@@ -222,7 +222,7 @@ and scores stay `NULL`, so standings and season stats ignore it until it is fini
 | `started_at`, `updated_at` | Live session timestamps                                   |
 
 Finishing a live match copies the live scores into `matches`, sets `status = 'completed'`, and
-deletes the `match_live_state` row. Cancelling deletes the live row, its events, and its live
+deletes the `match_live_state` row. Canceling deletes the live row, its events, and its live
 player stats.
 
 ### `match_events`

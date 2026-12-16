@@ -218,7 +218,7 @@ export function getMatchStatusLabel(match: Pick<PublicMatch, "status">): string 
     case "postponed":
       return "Postponed";
     case "cancelled":
-      return "Cancelled";
+      return "Canceled";
     default:
       return "Scheduled";
   }

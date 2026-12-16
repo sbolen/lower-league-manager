@@ -11,8 +11,8 @@ colors:
   warm-paper: "#f5f4ee"
   chalk: "#ffffff"
   ink: "#17231d"
-  moss-grey: "#4f6057"
-  rule-grey: "#d6ddd7"
+  moss-gray: "#4f6057"
+  rule-gray: "#d6ddd7"
   ink-on-pitch: "#08120c"
   night-paper: "#0f1713"
   night-surface: "#16221c"
@@ -104,7 +104,7 @@ components:
     rounded: "{rounded.md}"
     padding: "1.25rem 1.4rem"
   site-footer:
-    textColor: "{colors.moss-grey}"
+    textColor: "{colors.moss-gray}"
     padding: "1.5rem 0"
   link:
     textColor: "{colors.pitch-green}"

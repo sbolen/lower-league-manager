@@ -10,7 +10,7 @@ tables with click-to-sort column headings.
 | ----------------- | --------------------------------------------------------------------------- |
 | `/`               | Home page with live-match banner, current-season snapshot, and public links |
 | `/live`           | List of matches currently in progress                                       |
-| `/live/[id]`      | Live match centre with auto-refreshing score and event timeline             |
+| `/live/[id]`      | Live Match Center with auto-refreshing score and event timeline             |
 | `/table`          | Sortable league table with configurable columns                             |
 | `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup            |
 | `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters  |

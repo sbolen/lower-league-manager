@@ -32,6 +32,8 @@ checks on every pull request.
 
 ## Code style
 
+- Use American English spellings in all copy, documentation, comments, and identifiers ("Match
+  Center", "color", "canceled", "gray", etc.).
 - Formatting is enforced by Prettier; run `npm run format` to apply it.
 - Keep TypeScript strict and avoid `any` where a precise type is practical.
 - Public pages should remain accessible, mobile-friendly, and usable without client-side
