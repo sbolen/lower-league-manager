@@ -42,11 +42,14 @@ season aggregates.
 ```sh
 npm install
 npm run db:migrate:local
+npm run db:seed:local   # optional fictional sample league
 npm run dev
 ```
 
 Apply the schema to your local D1 database before starting the dev server. Migrations are
-idempotent — re-running `npm run db:migrate:local` applies only new migration files.
+idempotent — re-running `npm run db:migrate:local` applies only new migration files. The optional
+seed script adds a fictional sample league so every public page has data to browse; see
+[docs/local-setup.md](./docs/local-setup.md) for the full fresh-clone setup guide for another club.
 
 Open the URL printed by `npm run dev` (by default `http://localhost:4321`). The public site includes
 the home page, league table, fixture calendar, teams, players, player stats, and team stats;
@@ -63,6 +66,7 @@ the home page, league table, fixture calendar, teams, players, player stats, and
 | `npm run deploy`                      | Build and deploy to Cloudflare (requires `cf auth login`).  |
 | `npm run db:migrate:local`            | Apply pending D1 migrations to the local database.          |
 | `npm run db:migrate:create -- <name>` | Create a new numbered D1 migration file in `migrations/`.   |
+| `npm run db:seed:local`               | Add fictional sample league data to the local database.     |
 | `npm run typecheck`                   | Generate Worker binding types and run `astro check`.        |
 | `npm test`                            | Run unit and schema tests once.                             |
 | `npm run test:watch`                  | Run tests in watch mode.                                    |
@@ -200,7 +204,7 @@ will be documented as the project matures.
 - [x] **Milestone 4** — Standings and stat aggregation with unit tests.
 - [x] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, the sortable
       configurable-column League Table, and the filterable Fixture Calendar with ICS feed.
-- [ ] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
+- [x] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
 - [ ] **Milestone 7** — Deployment and volunteer data-entry documentation.
 
 ### Planned defaults
