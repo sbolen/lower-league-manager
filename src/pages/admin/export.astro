@@ -1,0 +1,132 @@
+---
+import SeasonCompetitionPicker from "../../components/public/SeasonCompetitionPicker.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { env } from "cloudflare:workers";
+import { resolvePublicContext } from "../../lib/public-data";
+
+const db = env.DB;
+const context = await resolvePublicContext(db, Astro.url);
+
+function exportHref(
+  dataset: string,
+  options: {
+    includeSeason?: boolean;
+    includeCompetition?: boolean;
+    overrides?: Record<string, string>;
+  } = {},
+): string {
+  const params = new URLSearchParams();
+  if ((options.includeSeason ?? true) && context.season) {
+    params.set("season", context.season.slug);
+  }
+  if (options.includeCompetition && context.competition) {
+    params.set("competition", context.competition.slug);
+  }
+  for (const [key, value] of Object.entries(options.overrides ?? {})) {
+    params.set(key, value);
+  }
+  const query = params.toString();
+  return `/admin/export/${dataset}.csv${query ? `?${query}` : ""}`;
+}
+
+const hasSeason = Boolean(context.season);
+const hasCompetition = Boolean(context.season && context.competition);
+---
+
+<AdminLayout title="Export" active="export">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Export data</h1>
+      <p>
+        Download league data as CSV files that open in Excel, Google Sheets, and Numbers. Files are
+        UTF-8 with a BOM so accented names display correctly in Excel.
+      </p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    {context.seasons.length > 0 && (
+      <SeasonCompetitionPicker
+        seasons={context.seasons}
+        season={context.season}
+        competitions={context.competitions}
+        competition={context.competition}
+        actionPath="/admin/export"
+      />
+    )}
+
+    <section class="panel stack" aria-labelledby="league-export-heading">
+      <h2 id="league-export-heading">League data</h2>
+      {hasSeason ? (
+        <>
+          <p class="hint">
+            Selected season: <strong>{context.season?.name}</strong>
+            {context.competition ? ` · ${context.competition.name}` : ""}
+          </p>
+          <div class="action-grid">
+            <a class="action-tile" href={exportHref("standings", { includeCompetition: true })}>
+              <strong>League table CSV</strong>
+              <span>Standings with points, goals, clean sheets, and form</span>
+            </a>
+            <a class="action-tile" href={exportHref("fixtures", { includeCompetition: false })}>
+              <strong>Fixtures &amp; results CSV</strong>
+              <span>All matches in the selected season</span>
+            </a>
+            <a class="action-tile" href={exportHref("player-stats", { includeCompetition: true })}>
+              <strong>Player stats CSV</strong>
+              <span>Season totals from recorded box scores</span>
+            </a>
+            <a class="action-tile" href={exportHref("team-stats", { includeCompetition: true })}>
+              <strong>Team stats CSV</strong>
+              <span>Team season records, goals, form, and clean sheets</span>
+            </a>
+            <a class="action-tile" href={exportHref("rosters", { includeCompetition: false })}>
+              <strong>Rosters CSV</strong>
+              <span>Season squads with shirt numbers and player slugs</span>
+            </a>
+          </div>
+          {!hasCompetition && (
+            <p class="hint">
+              This season has no competitions yet, so competition-based exports are empty.
+            </p>
+          )}
+        </>
+      ) : (
+        <p class="empty-state">
+          No seasons exist yet. <a href="/admin/seasons">Create a season</a> to export league tables
+          and stats.
+        </p>
+      )}
+    </section>
+
+    <section class="panel stack" aria-labelledby="reference-export-heading">
+      <h2 id="reference-export-heading">Club reference data</h2>
+      <div class="action-grid">
+        <a class="action-tile" href={exportHref("players", { includeSeason: false })}>
+          <strong>Players CSV</strong>
+          <span>Profiles, positions, active flags, and photo consent settings</span>
+        </a>
+        <a class="action-tile" href={exportHref("teams", { includeSeason: false })}>
+          <strong>Teams CSV</strong>
+          <span>Team names, slugs, short names, home venues, and notes</span>
+        </a>
+        <a class="action-tile" href={exportHref("venues", { includeSeason: false })}>
+          <strong>Venues CSV</strong>
+          <span>Ground names, addresses, and notes</span>
+        </a>
+      </div>
+      <p class="hint">
+        These files include admin-only fields such as notes, inactive players, and photo consent
+        flags. Keep them private.
+      </p>
+    </section>
+
+    <section class="callout" aria-labelledby="excel-note-heading">
+      <h2 id="excel-note-heading">Excel workbooks later</h2>
+      <p>
+        CSV downloads open directly in Excel and Google Sheets. A multi-sheet Excel (.xlsx) workbook
+        export is planned as a later enhancement.
+      </p>
+    </section>
+  </div>
+</AdminLayout>

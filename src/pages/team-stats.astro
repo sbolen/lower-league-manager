@@ -27,6 +27,10 @@ const completedMatches = allMatches
   .filter((match) => match.status === "completed")
   .slice()
   .reverse();
+const teamStatsCsvHref =
+  context.season && context.competition
+    ? `/api/public/team-stats.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    : null;
 ---
 
 <BaseLayout
@@ -43,6 +47,11 @@ const completedMatches = allMatches
         </p>
       )}
     </div>
+    {teamStatsCsvHref && (
+      <a class="btn btn-secondary" href={teamStatsCsvHref}>
+        Export CSV
+      </a>
+    )}
   </div>
 
   {context.seasons.length === 0 ? (

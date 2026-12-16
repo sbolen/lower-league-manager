@@ -166,6 +166,21 @@ The public site updates from your saved records:
 Kickoff times are entered and shown as local season times. The calendar feed (`.ics`) uses those
 local times as floating calendar times.
 
+## Exporting data to CSV
+
+- On the public **League table**, **Fixtures**, **Player stats**, and **Team stats** pages, use
+  **Export CSV** to download the data shown for the selected season/competition and filters.
+- In the admin area, open **Export** to download:
+  - League table, fixtures & results, player stats, team stats, and rosters for the selected season.
+  - Players, teams, and venues reference data.
+- CSV files open in Excel, Google Sheets, Numbers, and LibreOffice. They are UTF-8 with a BOM so
+  accented names display correctly in Excel. A multi-sheet Excel workbook (`.xlsx`) is planned for
+  later.
+- Admin exports can include notes, inactive players, and photo consent flags — keep those files
+  private.
+
+See [export.md](./export.md) for the full list of datasets and format details.
+
 ## Matchday checklist
 
 1. Before the season: create the season, competition, teams, venues, players, and rosters.

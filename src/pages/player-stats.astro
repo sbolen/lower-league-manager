@@ -12,6 +12,10 @@ const rows =
   context.season && context.competition
     ? await getPlayerStatsForCompetition(db, context.season, context.competition)
     : [];
+const playerStatsCsvHref =
+  context.season && context.competition
+    ? `/api/public/player-stats.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    : null;
 ---
 
 <BaseLayout
@@ -28,6 +32,11 @@ const rows =
         </p>
       )}
     </div>
+    {playerStatsCsvHref && (
+      <a class="btn btn-secondary" href={playerStatsCsvHref}>
+        Export CSV
+      </a>
+    )}
   </div>
 
   {context.seasons.length === 0 ? (

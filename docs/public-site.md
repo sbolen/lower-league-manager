@@ -67,6 +67,11 @@ Responses use `cache-control: public, max-age=60`; missing season/competition da
 with an `error` message. Add `?season=<slug>&competition=<slug>` (or `?team=<slug>&opponent=<slug>`
 for fixtures) to select a context.
 
+CSV variants of these datasets are available at `/api/public/standings.csv`,
+`/api/public/fixtures.csv`, `/api/public/player-stats.csv`, and `/api/public/team-stats.csv` with
+the same query parameters, and the public tables/fixtures pages include **Export CSV** links.
+Admin-only exports live under `/admin/export`; see [export.md](./export.md).
+
 ## Privacy and content rules
 
 - Only active players (`is_active = 1`) appear in public player lists, profiles, and rosters.

@@ -131,8 +131,10 @@ fixture calendar with team/opponent filters and `/fixtures.ics` subscription fee
 `/teams/[slug]`, `/players`, `/players/[slug]`, `/player-stats`, and `/team-stats`. Data is
 server-rendered from D1; client-side JavaScript only enhances tables with click-to-sort headings.
 Same-origin JSON endpoints are available under `/api/public/` (`standings`, `player-stats`,
-`team-stats`, `fixtures`). See [docs/public-site.md](./docs/public-site.md) for routes, filters,
-privacy rules, and endpoint details.
+`team-stats`, `fixtures`). CSV exports are available from the public pages, admin **Export** page,
+and `/api/public/...csv` endpoints — see [docs/export.md](./docs/export.md). See
+[docs/public-site.md](./docs/public-site.md) for routes, filters, privacy rules, and endpoint
+details.
 
 ### Admin
 

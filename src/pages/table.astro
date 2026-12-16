@@ -38,6 +38,10 @@ const resetColumnsHref =
   context.season && context.competition
     ? `/table?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
     : "/table";
+const standingsCsvHref =
+  context.season && context.competition
+    ? `/api/public/standings.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    : null;
 ---
 
 <BaseLayout
@@ -54,6 +58,11 @@ const resetColumnsHref =
         </p>
       )}
     </div>
+    {standingsCsvHref && (
+      <a class="btn btn-secondary" href={standingsCsvHref}>
+        Export CSV
+      </a>
+    )}
   </div>
 
   {context.seasons.length === 0 ? (

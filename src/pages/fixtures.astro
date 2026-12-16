@@ -31,6 +31,7 @@ if (fixtures.opponent) {
   icsParams.set("opponent", fixtures.opponent.slug);
 }
 const icsHref = `/fixtures.ics?${icsParams.toString()}`;
+const fixturesCsvHref = `/api/public/fixtures.csv?${icsParams.toString()}`;
 const clearHref = season ? `/fixtures?season=${season.slug}` : "/fixtures";
 const seasonQuery = season ? `?season=${season.slug}` : "";
 ---
@@ -100,12 +101,14 @@ const seasonQuery = season ? `?season=${season.slug}` : "";
       </form>
 
       <div class="form-actions">
+        <a class="btn btn-secondary" href={fixturesCsvHref}>
+          Download CSV
+        </a>
         <a class="btn btn-secondary" href={icsHref}>
           Subscribe to calendar (.ics)
         </a>
         <span class="hint">
-          Add this feed to a calendar app to follow the season; the current filters are included in
-          the link.
+          CSV and calendar links include the current season, team, and opponent filters.
         </span>
       </div>
 

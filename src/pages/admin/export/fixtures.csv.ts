@@ -1,0 +1,22 @@
+import type { APIRoute } from "astro";
+import { env } from "cloudflare:workers";
+import { csvDownloadResponse, exportFilename } from "../../../lib/export/csv";
+import { fixturesToCsv } from "../../../lib/export/tables";
+import { getSeasonFixtures, resolveSeasonBySlug } from "../../../lib/public-data";
+
+export const prerender = false;
+
+export const GET: APIRoute = async ({ url }) => {
+  const season = await resolveSeasonBySlug(env.DB, url.searchParams.get("season"));
+  if (!season) {
+    return new Response("No season data is available.", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+  const fixtures = await getSeasonFixtures(env.DB, season, null, null);
+  return csvDownloadResponse(
+    fixturesToCsv(fixtures.matches),
+    exportFilename("fixtures", [season.slug]),
+  );
+};
