@@ -143,13 +143,14 @@ The live console is designed for a phone or tablet at the touchline.
 1. Choose **Start live match** at kickoff. The live score starts at 0–0, and supporters can follow
    the match at `/live/<match>` and from the **Fixtures** page.
 2. For each event, use the **Add event** panel for the relevant team:
-   - **Event** — Goal, Yellow card, or Red card.
+   - **Event** — Goal, Penalty scored, Penalty saved, Yellow card, or Red card.
    - **Minute** — defaults to the current elapsed match minute; change it if needed.
    - **Stoppage (optional)** — enter added time for events such as `90+3'` by setting Minute to 90 and
      Stoppage to 3.
    - **Player** — pick the player from that team's season roster, or leave **Team event (no player)**
-     if the player isn't in your rosters (useful for opponent goals/cards).
-   - **Assist (goals only)** — optional; pick a different player from the same team.
+     if the player isn't in your rosters (useful for opponent goals/cards). For a penalty saved,
+     choose the saving team and optionally the goalkeeper.
+   - **Assist (regular goals only)** — optional; pick a different player from the same team.
    - Choose **Add event**. Goals update the live score immediately; player events update the
      scorer/assister/card stats automatically.
 3. The **Event timeline** shows every recorded event. If you make a mistake, choose **Undo** on that

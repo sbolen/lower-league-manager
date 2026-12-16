@@ -1,7 +1,11 @@
 import {
   buildEventTimeline,
+  CLEAT_ICON_SVG,
   GOAL_ICON_SVG,
+  PENALTY_SAVED_ICON_SVG,
+  PENALTY_SCORED_ICON_SVG,
   type TimelineEventInput,
+  type TimelineEventType,
   type TimelineItem,
 } from "../lib/live-timeline";
 
@@ -23,12 +27,17 @@ const statusLabels: Record<LiveSnapshot["status"], string> = {
   cancelled: "Canceled",
 };
 
-function createEventIcon(icon: "goal" | "yellow_card" | "red_card"): HTMLElement {
-  if (icon === "goal") {
+function createEventIcon(icon: TimelineEventType): HTMLElement {
+  if (icon === "goal" || icon === "penalty_scored" || icon === "penalty_saved") {
     const span = document.createElement("span");
     span.className = "event-icon";
     span.setAttribute("aria-hidden", "true");
-    span.innerHTML = GOAL_ICON_SVG;
+    span.innerHTML =
+      icon === "goal"
+        ? GOAL_ICON_SVG
+        : icon === "penalty_scored"
+          ? PENALTY_SCORED_ICON_SVG
+          : PENALTY_SAVED_ICON_SVG;
     return span;
   }
   const span = document.createElement("span");
@@ -50,8 +59,17 @@ function createContent(
     content.appendChild(primary);
     if (item.secondary) {
       const secondary = document.createElement("span");
-      secondary.className = "event-secondary";
-      secondary.textContent = item.secondary;
+      secondary.className = `event-secondary${item.secondaryIcon === "cleat" ? " event-assist" : ""}`;
+      if (item.secondaryIcon === "cleat") {
+        const icon = document.createElement("span");
+        icon.className = "event-inline-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.innerHTML = CLEAT_ICON_SVG;
+        secondary.appendChild(icon);
+      }
+      const text = document.createElement("span");
+      text.textContent = item.secondary;
+      secondary.appendChild(text);
       content.appendChild(secondary);
     }
   }

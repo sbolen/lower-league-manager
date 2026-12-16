@@ -81,6 +81,46 @@ describe("buildEventTimeline", () => {
     });
   });
 
+  it("handles penalty scored and penalty saved events", () => {
+    const items = buildEventTimeline(
+      [
+        event({
+          id: 1,
+          minute: 20,
+          teamId: 1,
+          eventType: "penalty_scored",
+          playerName: "Sam Rivera",
+        }),
+        event({
+          id: 2,
+          minute: 35,
+          teamId: 2,
+          teamName: "Harbor City",
+          eventType: "penalty_saved",
+          playerName: "Alex Kim",
+        }),
+      ],
+      1,
+      2,
+    );
+    expect(items[0]).toMatchObject({
+      kind: "event",
+      side: "away",
+      icon: "penalty_saved",
+      primary: "Alex Kim",
+      secondary: "Penalty saved",
+      secondaryIcon: null,
+    });
+    expect(items[1]).toMatchObject({
+      kind: "event",
+      side: "home",
+      icon: "penalty_scored",
+      primary: "Sam Rivera (1 - 0)",
+      secondary: "Penalty scored",
+      secondaryIcon: null,
+    });
+  });
+
   it("returns an empty timeline when there are no events", () => {
     expect(buildEventTimeline([], 1, 2)).toEqual([]);
   });

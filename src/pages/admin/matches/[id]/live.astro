@@ -1,5 +1,6 @@
 ---
 import { env } from "cloudflare:workers";
+import EventIcon from "../../../../components/public/EventIcon.astro";
 import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../../lib/admin";
 import { dbFirst } from "../../../../lib/db";
@@ -8,8 +9,8 @@ import {
   getLiveEventLabel,
   getMatchLiveSnapshot,
   listLiveSquadPlayers,
-  type LiveEventView,
 } from "../../../../lib/live";
+import { CLEAT_ICON_SVG } from "../../../../lib/live-timeline";
 import {
   formatKickoff,
   parseNonNegativeInteger,
@@ -215,7 +216,9 @@ if (Astro.request.method === "POST") {
     const playerId = playerIdRaw ? parsePositiveInteger(playerIdRaw) : null;
     const assistId = assistIdRaw ? parsePositiveInteger(assistIdRaw) : null;
 
-    if (!["goal", "yellow_card", "red_card"].includes(eventType)) {
+    if (
+      !["goal", "penalty_scored", "penalty_saved", "yellow_card", "red_card"].includes(eventType)
+    ) {
       return Astro.redirect(
         adminRedirectUrl(liveConsoleUrl, { error: "Choose an event type." }),
         303,
@@ -255,7 +258,9 @@ if (Astro.request.method === "POST") {
     }
     if (assistId !== null && eventType !== "goal") {
       return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Assists can only be added to goals." }),
+        adminRedirectUrl(liveConsoleUrl, {
+          error: "Assists can only be added to regular goals.",
+        }),
         303,
       );
     }
@@ -301,7 +306,8 @@ if (Astro.request.method === "POST") {
         )
         .bind(matchId, teamId, playerId, assistId, eventType, minute, stoppageMinute),
     ];
-    if (eventType === "goal") {
+    const isScoringEvent = eventType === "goal" || eventType === "penalty_scored";
+    if (isScoringEvent) {
       if (teamId === match.home_team_id) {
         statements.push(
           db
@@ -332,9 +338,12 @@ if (Astro.request.method === "POST") {
           .bind(matchId),
       );
     }
-    if (playerId !== null) {
-      const column =
-        eventType === "goal" ? "goals" : eventType === "yellow_card" ? "yellow_cards" : "red_cards";
+    if (playerId !== null && eventType !== "penalty_saved") {
+      const column = isScoringEvent
+        ? "goals"
+        : eventType === "yellow_card"
+          ? "yellow_cards"
+          : "red_cards";
       statements.push(upsertPlayerStatStatement(teamId, playerId, column));
     }
     if (assistId !== null) {
@@ -345,7 +354,7 @@ if (Astro.request.method === "POST") {
       await db.batch(statements);
       return Astro.redirect(
         adminRedirectUrl(liveConsoleUrl, {
-          notice: `${getLiveEventLabel({ eventType: eventType as "goal" | "yellow_card" | "red_card" })} recorded.`,
+          notice: `${getLiveEventLabel({ eventType: eventType as "goal" | "penalty_scored" | "penalty_saved" | "yellow_card" | "red_card" })} recorded.`,
         }),
         303,
       );
@@ -374,7 +383,7 @@ if (Astro.request.method === "POST") {
       team_id: number;
       player_id: number | null;
       related_player_id: number | null;
-      event_type: "goal" | "yellow_card" | "red_card";
+      event_type: "goal" | "penalty_scored" | "penalty_saved" | "yellow_card" | "red_card";
     }>(
       db,
       "SELECT id, team_id, player_id, related_player_id, event_type FROM match_events WHERE id = ? AND match_id = ?",
@@ -393,7 +402,7 @@ if (Astro.request.method === "POST") {
         )
         .bind(matchId),
     ];
-    if (event.event_type === "goal") {
+    if (event.event_type === "goal" || event.event_type === "penalty_scored") {
       const scoreColumn = event.team_id === match.home_team_id ? "home_score" : "away_score";
       statements.push(
         db
@@ -406,13 +415,15 @@ if (Astro.request.method === "POST") {
       );
     }
     const statColumn =
-      event.event_type === "goal"
+      event.event_type === "goal" || event.event_type === "penalty_scored"
         ? "goals"
         : event.event_type === "yellow_card"
           ? "yellow_cards"
-          : "red_cards";
+          : event.event_type === "red_card"
+            ? "red_cards"
+            : null;
     const affectedPlayers: number[] = [];
-    if (event.player_id !== null) {
+    if (event.player_id !== null && statColumn !== null) {
       affectedPlayers.push(event.player_id);
       statements.push(
         db
@@ -477,14 +488,6 @@ const startedMs = liveState ? Date.parse(liveState.started_at) : NaN;
 const currentMinute = Number.isNaN(startedMs)
   ? 1
   : Math.min(150, Math.max(1, Math.ceil((Date.now() - startedMs) / 60_000)));
-
-function describeEvent(event: LiveEventView): string {
-  if (event.eventType === "goal") {
-    const scorer = event.playerName ?? "Team goal";
-    return event.assistName ? `${scorer} (assist: ${event.assistName})` : scorer;
-  }
-  return event.playerName ?? "Team event";
-}
 ---
 
 <AdminLayout title={`Live: ${match.home_team_name} vs ${match.away_team_name}`} active="matches">
@@ -566,6 +569,8 @@ function describeEvent(event: LiveEventView): string {
                   <label for={`event_type_${side.key}`}>Event</label>
                   <select class="form-control" id={`event_type_${side.key}`} name="event_type">
                     <option value="goal">Goal</option>
+                    <option value="penalty_scored">Penalty scored</option>
+                    <option value="penalty_saved">Penalty saved</option>
                     <option value="yellow_card">Yellow card</option>
                     <option value="red_card">Red card</option>
                   </select>
@@ -653,8 +658,28 @@ function describeEvent(event: LiveEventView): string {
                   {formatEventMinute(event.minute, event.stoppageMinute)}
                 </span>
                 <span class="timeline-body">
-                  <strong>{getLiveEventLabel(event)}</strong> — {event.teamName} ·{" "}
-                  {describeEvent(event)}
+                  <span class="timeline-label">
+                    <EventIcon icon={event.eventType} />
+                    <strong>{getLiveEventLabel(event)}</strong>
+                  </span>
+                  <span>
+                    — {event.teamName}
+                    {event.eventType === "goal"
+                      ? ` · ${event.playerName ?? "Team goal"}`
+                      : event.playerName
+                        ? ` · ${event.playerName}`
+                        : ""}
+                  </span>
+                  {event.assistName && (
+                    <span class="timeline-assist">
+                      <span
+                        class="event-inline-icon"
+                        aria-hidden="true"
+                        set:html={CLEAT_ICON_SVG}
+                      />
+                      <span>assist: {event.assistName}</span>
+                    </span>
+                  )}
                 </span>
                 <form
                   class="inline-form"

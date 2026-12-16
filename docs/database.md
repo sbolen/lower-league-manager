@@ -236,7 +236,7 @@ Manual matchday timeline for live matches, added in `0003_live_matchday.sql`.
 | `team_id`           | References `teams(id)`; a trigger enforces that the team is playing in the match |
 | `player_id`         | Optional reference to `players(id)`; `NULL` for team-only events                 |
 | `related_player_id` | Optional assist provider for goal events (different from scorer)                 |
-| `event_type`        | `goal`, `yellow_card`, or `red_card`                                             |
+| `event_type`        | `goal`, `penalty_scored`, `penalty_saved`, `yellow_card`, or `red_card`          |
 | `minute`            | 0–150                                                                            |
 | `created_at`        | Entry timestamp                                                                  |
 

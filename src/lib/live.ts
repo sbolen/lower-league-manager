@@ -1,4 +1,5 @@
 import { dbAll, dbFirst } from "./db";
+import type { TimelineEventType } from "./live-timeline";
 import { getDisplayName } from "./public-data";
 
 export type LiveMatchStatus = "scheduled" | "live" | "completed" | "postponed" | "cancelled";
@@ -10,7 +11,7 @@ export interface LiveEventView {
   teamId: number;
   teamName: string;
   teamSlug: string;
-  eventType: "goal" | "yellow_card" | "red_card";
+  eventType: TimelineEventType;
   playerName: string | null;
   playerSlug: string | null;
   assistName: string | null;
@@ -67,6 +68,10 @@ export function getLiveEventLabel(event: Pick<LiveEventView, "eventType">): stri
   switch (event.eventType) {
     case "goal":
       return "Goal";
+    case "penalty_scored":
+      return "Penalty scored";
+    case "penalty_saved":
+      return "Penalty saved";
     case "yellow_card":
       return "Yellow card";
     case "red_card":
@@ -136,7 +141,7 @@ export async function getMatchLiveSnapshot(
     team_id: number;
     team_name: string;
     team_slug: string;
-    event_type: "goal" | "yellow_card" | "red_card";
+    event_type: TimelineEventType;
     player_display_name: string | null;
     player_first_name: string | null;
     player_last_name: string | null;

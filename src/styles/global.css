@@ -1049,6 +1049,57 @@ th[aria-sort="descending"] .sort-indicator::before {
   text-wrap: pretty;
 }
 
+.event-assist {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.event-inline-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
+}
+
+.event-inline-icon svg {
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.timeline-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+}
+
+.timeline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.timeline-label .event-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.timeline-label .event-card {
+  width: 0.62rem;
+  height: 0.88rem;
+}
+
+.timeline-assist {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
 .event-icon-slot {
   display: flex;
   align-items: center;
