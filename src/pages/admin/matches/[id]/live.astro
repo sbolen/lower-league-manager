@@ -574,7 +574,14 @@ const currentMinute = Number.isNaN(startedMs)
         </div>
         <div class="live-meta">
           <span class="badge badge-accent">Live</span>
-          <span class="hint">Started {liveState.started_at.slice(11, 16)} UTC</span>
+          <span
+            class="hint"
+            data-live-started
+            data-started-at={liveState.started_at}
+            data-started-utc={liveState.started_at.slice(11, 16)}
+          >
+            Started {liveState.started_at.slice(11, 16)} UTC
+          </span>
         </div>
       </section>
 
@@ -790,5 +797,16 @@ const currentMinute = Number.isNaN(startedMs)
   )}
   <script>
     import "../../../../scripts/confirm-forms";
+
+    const startedElement = document.querySelector<HTMLElement>("[data-live-started]");
+    if (startedElement) {
+      const startedAt = startedElement.dataset.startedAt ?? "";
+      const utc = startedElement.dataset.startedUtc ?? "";
+      const startedDate = new Date(startedAt);
+      if (!Number.isNaN(startedDate.getTime())) {
+        const local = startedDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        startedElement.textContent = `Started ${local} local · ${utc} UTC`;
+      }
+    }
   </script>
 </AdminLayout>

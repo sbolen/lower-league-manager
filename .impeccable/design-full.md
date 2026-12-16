@@ -21,6 +21,8 @@ colors:
   night-rule: "#2b3d33"
   ember: "#c2410c"
   ember-bright: "#fbbf24"
+  card-yellow: "#efc34d"
+  card-red: "#d94f43"
 typography:
   display:
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -61,11 +63,33 @@ typography:
     fontWeight: 700
     lineHeight: 1.6
     letterSpacing: "0.08em"
+  subtitle:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "1.1rem"
+    fontWeight: 700
+    lineHeight: 1.3
+  body-sm:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "0.95rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  support:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  score:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "clamp(2rem, 6vw, 3rem)"
+    fontWeight: 750
+    lineHeight: 1
+    letterSpacing: "-0.03em"
 rounded:
   xs: "0.45rem"
   sm: "0.5rem"
   md: "0.75rem"
   lg: "0.9rem"
+  event-card: "0.14rem"
 spacing:
   "2xs": "0.4rem"
   xs: "0.5rem"
@@ -152,6 +176,7 @@ A grounded pitch-and-paper palette: forest green ink on warm off-white paper, wi
 ### Focus
 
 - **Ember** (`#c2410c` light / `#fbbf24` dark, `ember` / `ember-bright`): reserved exclusively for the 3px focus outline.
+- **Card Yellow / Card Red** (`#efc34d` / `#d94f43`, `card-yellow` / `card-red`): the only non-green semantic colors, used solely for yellow- and red-card icons in the live event timeline.
 
 ### Named Rules
 
@@ -169,11 +194,15 @@ A grounded pitch-and-paper palette: forest green ink on warm off-white paper, wi
 
 - **Display** (700, `clamp(2.1rem, 5vw, 3.4rem)`, line-height 1.1, tracking -0.03em, balanced wrapping): the single hero H1 on a page.
 - **Headline** (700, `clamp(1.45rem, 3vw, 1.9rem)`, line-height 1.2, tracking -0.02em): section H2 headings.
-- **Title** (700, 1.05rem, line-height 1.3): feature-card titles; callout titles sit slightly larger at 1.1rem with line-height 1.3.
+- **Title** (700, 1.05rem, line-height 1.3): feature-card titles, page titles, and team names.
 - **Brand** (750, 1.05rem, line-height 1.6, tracking -0.01em): the wordmark beside the brand mark.
 - **Lead** (400, `clamp(1.05rem, 2vw, 1.2rem)`, line-height 1.6, measure up to 40rem): the hero introduction.
-- **Body** (400, 1rem, line-height 1.6): default copy; compact supporting copy drops to 0.96rem in cards and 0.875rem in the footer.
-- **Label** (700, 0.8rem, line-height 1.6, tracking 0.08em, uppercase): the eyebrow above the hero headline.
+- **Body** (400, 1rem, line-height 1.6): default copy.
+- **Body Small** (0.95rem, line-height 1.5): compact UI copy, card descriptions, nav links, and dense tables.
+- **Support** (0.875rem, line-height 1.5): hints, footers, table headings, small buttons, and secondary event details.
+- **Label** (700, 0.8rem, line-height 1.6, tracking 0.08em, uppercase): the eyebrow above the hero headline, badges, and compact timeline labels.
+- **Subtitle** (700, 1.1rem, line-height 1.3): panel headings, callout titles, and event-feed headings.
+- **Score** (750, `clamp(2rem, 6vw, 3rem)`, line-height 1, tracking -0.03em, tabular numerals): the live match scoreboard.
 
 ### Named Rules
 
@@ -201,7 +230,7 @@ Depth is **flat and tonal**. Hierarchy comes from three layers — warm paper pa
 
 **Shadow Vocabulary:**
 
-- `card-lift` — `0 1px 2px rgb(0 0 0 / 4%)` — feature cards only.
+- `card-lift` — `0 1px 2px rgb(0 0 0 / 4%)` — feature cards, action tiles, crest chips, minute bubbles, and event cards.
 
 Focus is an outline, not elevation: a 3px solid ember (or ember-bright in dark mode) outline with a 2px offset on every `:focus-visible` element.
 
@@ -219,12 +248,13 @@ The shape language is **modest and rule-bound**: gently rounded rectangles frame
 - `sm` — 0.5rem — skip link and small controls.
 - `md` — 0.75rem — callouts and notices.
 - `lg` — 0.9rem — feature cards.
+- `event-card` — 0.14rem — tiny yellow/red card icons in the live event timeline (the only radius below `xs`).
 
 Borders are always 1px solid `rule-gray` (`#d6ddd7`) in light mode or `night-rule` (`#2b3d33`) in dark mode. The skip link uses the same rounded form at 0.5rem. Nothing is clipped; there are no pill or capsule containers in the system, and the only stroke thicker than 1px is the 3px focus outline.
 
 ### Named Rules
 
-**The Ledger Corner Rule.** Corners stay between 0.45rem and 0.9rem using the exact `xs`–`lg` radius tokens. Do not use pill shapes, heavily rounded cards, or sharp 0px corners.
+**The Ledger Corner Rule.** Corners stay between 0.45rem and 0.9rem using the exact `xs`–`lg` radius tokens. The tiny `event-card` icon is the sole exception at 0.14rem. Do not use pill shapes, heavily rounded cards, or sharp 0px corners.
 
 **The 1px Rule Rule.** Every framed surface is defined by a 1px solid rule-gray (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.
 

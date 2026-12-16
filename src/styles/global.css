@@ -10,6 +10,10 @@
   --color-accent-soft: #e4f0e8;
   --color-on-accent: #ffffff;
   --color-focus: #c2410c;
+  --color-card-yellow: #efc34d;
+  --color-card-red: #d94f43;
+  --radius-event-card: 0.14rem;
+  --shadow-card-lift: 0 1px 2px rgb(0 0 0 / 4%);
   --font-sans:
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
@@ -198,7 +202,7 @@ h1 {
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .feature-card h3 {
@@ -210,7 +214,7 @@ h1 {
 .feature-card p {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.96rem;
+  font-size: 0.95rem;
   text-wrap: pretty;
 }
 
@@ -416,7 +420,7 @@ h1 {
   background: var(--color-surface);
   color: var(--color-text);
   text-decoration: none;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .action-tile:hover {
@@ -430,7 +434,7 @@ h1 {
 
 .action-tile span {
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .panel {
@@ -671,8 +675,18 @@ input[type="checkbox"] {
 .data-table th {
   background: var(--color-bg);
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
+}
+
+.panel .table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.panel .table-wrap .data-table th {
+  background: transparent;
 }
 
 .data-table tr:last-child td {
@@ -716,7 +730,7 @@ input[type="checkbox"] {
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .auth-card h1 {
@@ -994,7 +1008,7 @@ th[aria-sort="descending"] .sort-indicator::before {
   border-radius: 0.75rem;
   background: var(--color-surface);
   padding: 0.3rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .crest-upload-preview {
@@ -1054,7 +1068,6 @@ input[type="file"].form-control {
     padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
-    box-shadow: 0 -2px 8px rgb(0 0 0 / 8%);
   }
 
   .live-console-actions-score {
@@ -1085,7 +1098,7 @@ input[type="file"].form-control {
   border-radius: 0.75rem;
   background: var(--color-surface);
   padding: 0.25rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .live-team a {
@@ -1232,7 +1245,7 @@ input[type="file"].form-control {
 
 .event-secondary {
   color: var(--color-muted);
-  font-size: 0.83rem;
+  font-size: 0.875rem;
   line-height: 1.35;
   text-wrap: pretty;
 }
@@ -1285,7 +1298,7 @@ input[type="file"].form-control {
   align-items: center;
   gap: 0.25rem;
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .event-icon-slot {
@@ -1312,17 +1325,17 @@ input[type="file"].form-control {
   display: inline-block;
   width: 0.8rem;
   height: 1.1rem;
-  border: 1px solid rgb(0 0 0 / 18%);
-  border-radius: 0.14rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-event-card);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .event-card--yellow {
-  background: #efc34d;
+  background: var(--color-card-yellow);
 }
 
 .event-card--red {
-  background: #d94f43;
+  background: var(--color-card-red);
 }
 
 .panel .event-add-heading {
@@ -1359,7 +1372,7 @@ input[type="file"].form-control {
 
 .event-add-side {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1403,16 +1416,16 @@ input[type="file"].form-control {
   border-radius: 50%;
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: var(--shadow-card-lift);
 }
 
 .event-minute-added {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -1425,7 +1438,7 @@ input[type="file"].form-control {
   gap: 0.75rem;
   margin: 0.35rem 0;
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -1463,15 +1476,15 @@ input[type="file"].form-control {
   .event-minute {
     width: 2.8rem;
     height: 2.8rem;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
   }
 
   .event-primary {
-    font-size: 0.86rem;
+    font-size: 0.875rem;
   }
 
   .event-secondary {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
   }
 
   .event-icon svg {

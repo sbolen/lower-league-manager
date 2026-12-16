@@ -21,6 +21,8 @@ colors:
   night-rule: "#2b3d33"
   ember: "#c2410c"
   ember-bright: "#fbbf24"
+  card-yellow: "#efc34d"
+  card-red: "#d94f43"
 typography:
   display:
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -61,11 +63,33 @@ typography:
     fontWeight: 700
     lineHeight: 1.6
     letterSpacing: "0.08em"
+  subtitle:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "1.1rem"
+    fontWeight: 700
+    lineHeight: 1.3
+  body-sm:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "0.95rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  support:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  score:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+    fontSize: "clamp(2rem, 6vw, 3rem)"
+    fontWeight: 750
+    lineHeight: 1
+    letterSpacing: "-0.03em"
 rounded:
   xs: "0.45rem"
   sm: "0.5rem"
   md: "0.75rem"
   lg: "0.9rem"
+  event-card: "0.14rem"
 spacing:
   "2xs": "0.4rem"
   xs: "0.5rem"
@@ -116,11 +140,11 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Lower League Manager
-Colors: primary: pitch-green #12613a; tertiary: ember #c2410c; neutral: warm-paper #f5f4ee; primary: pitch-green-deep #0b462a; primary: pitch-green-soft #e4f0e8; primary: pitch-green-bright #6fd19a (+13 more in the sidecar)
-Fonts: system-ui (display, headline, title, brand, lead, body, label)
-Type sizes: display clamp(2.1rem, 5vw, 3.4rem), headline clamp(1.45rem, 3vw, 1.9rem), title 1.05rem, brand 1.05rem, lead clamp(1.05rem, 2vw, 1.2rem), body 1rem, label 0.8rem
+Colors: primary: pitch-green #12613a; tertiary: ember #c2410c; neutral: warm-paper #f5f4ee; primary: pitch-green-deep #0b462a; primary: pitch-green-soft #e4f0e8; primary: pitch-green-bright #6fd19a (+15 more in the sidecar)
+Fonts: system-ui (display, headline, title, brand, lead, body, label, subtitle, body-sm, support, score)
+Type sizes: display clamp(2.1rem, 5vw, 3.4rem), headline clamp(1.45rem, 3vw, 1.9rem), title 1.05rem, brand 1.05rem, lead clamp(1.05rem, 2vw, 1.2rem), body 1rem, label 0.8rem, subtitle 1.1rem, body-sm 0.95rem, support 0.875rem, score clamp(2rem, 6vw, 3rem)
 Spacing: 2xs 0.4rem, xs 0.5rem, sm 0.75rem, md 1rem, lg 1.25rem, xl 1.5rem, 2xl 2rem, gutter clamp(1rem, 4vw, 2rem), page-padding clamp(2.5rem, 6vw, 4.5rem), section-gap clamp(3rem, 6vw, 4.5rem)
-Radius: xs 0.45rem, sm 0.5rem, md 0.75rem, lg 0.9rem
+Radius: xs 0.45rem, sm 0.5rem, md 0.75rem, lg 0.9rem, event-card 0.14rem
 North Star: "The Touchline Ledger"
 Rules:
 - The One Green Rule. Forest green is the only accent hue; every link, brand mark, eyebrow, and primary action draws from the pitch-green family.
