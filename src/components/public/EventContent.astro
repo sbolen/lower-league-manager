@@ -1,0 +1,17 @@
+---
+import type { TimelineEventItem } from "../../lib/live-timeline";
+
+interface Props {
+  item: TimelineEventItem;
+  side: "home" | "away";
+}
+
+const { item, side } = Astro.props;
+---
+
+{item.side === side && (
+  <>
+    <span class="event-primary">{item.primary}</span>
+    {item.secondary && <span class="event-secondary">{item.secondary}</span>}
+  </>
+)}

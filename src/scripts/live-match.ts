@@ -1,19 +1,18 @@
-interface LiveEvent {
-  id: number;
-  minute: number;
-  stoppageMinute: number;
-  teamName: string;
-  eventType: "goal" | "yellow_card" | "red_card";
-  playerName: string | null;
-  assistName: string | null;
-}
+import {
+  buildEventTimeline,
+  GOAL_ICON_SVG,
+  type TimelineEventInput,
+  type TimelineItem,
+} from "../lib/live-timeline";
 
 interface LiveSnapshot {
   status: "scheduled" | "live" | "completed" | "postponed" | "cancelled";
+  homeTeamId: number;
+  awayTeamId: number;
   homeScore: number | null;
   awayScore: number | null;
   updatedAt: string;
-  events: LiveEvent[];
+  events: TimelineEventInput[];
 }
 
 const statusLabels: Record<LiveSnapshot["status"], string> = {
@@ -24,48 +23,103 @@ const statusLabels: Record<LiveSnapshot["status"], string> = {
   cancelled: "Cancelled",
 };
 
-function eventLabel(event: LiveEvent): string {
-  if (event.eventType === "goal") {
-    return event.playerName ? "Goal" : "Team goal";
+function createEventIcon(icon: "goal" | "yellow_card" | "red_card"): HTMLElement {
+  if (icon === "goal") {
+    const span = document.createElement("span");
+    span.className = "event-icon";
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = GOAL_ICON_SVG;
+    return span;
   }
-  if (event.eventType === "yellow_card") {
-    return event.playerName ? "Yellow card" : "Team yellow card";
-  }
-  return event.playerName ? "Red card" : "Team red card";
+  const span = document.createElement("span");
+  span.className = `event-card ${icon === "yellow_card" ? "event-card--yellow" : "event-card--red"}`;
+  span.setAttribute("aria-hidden", "true");
+  return span;
 }
 
-function renderTimeline(timeline: HTMLElement, events: LiveEvent[]): void {
+function createContent(
+  item: Extract<TimelineItem, { kind: "event" }>,
+  side: "home" | "away",
+): HTMLElement {
+  const content = document.createElement("div");
+  content.className = `event-content event-content--${side}${item.side !== side ? " event-content--empty" : ""}`;
+  if (item.side === side) {
+    const primary = document.createElement("span");
+    primary.className = "event-primary";
+    primary.textContent = item.primary;
+    content.appendChild(primary);
+    if (item.secondary) {
+      const secondary = document.createElement("span");
+      secondary.className = "event-secondary";
+      secondary.textContent = item.secondary;
+      content.appendChild(secondary);
+    }
+  }
+  return content;
+}
+
+function renderTimeline(timeline: HTMLElement, items: TimelineItem[]): void {
   timeline.replaceChildren();
-  if (events.length === 0) {
+  if (items.length === 0) {
     const empty = document.createElement("li");
-    empty.className = "hint";
+    empty.className = "event-feed-empty hint";
     empty.textContent = "No events recorded yet.";
     timeline.appendChild(empty);
     return;
   }
-  for (const event of events) {
-    const item = document.createElement("li");
-    item.className = "timeline-event";
 
-    const minute = document.createElement("span");
-    minute.className = "timeline-minute";
-    minute.textContent = `${event.minute}${event.stoppageMinute > 0 ? `+${event.stoppageMinute}` : ""}'`;
+  for (const item of items) {
+    if (item.kind === "divider") {
+      const divider = document.createElement("li");
+      divider.className = "event-divider";
+      divider.setAttribute("role", "separator");
+      const label = document.createElement("span");
+      label.className = "event-divider-label";
+      label.textContent = item.label;
+      divider.appendChild(label);
+      timeline.appendChild(divider);
+      continue;
+    }
 
-    const body = document.createElement("span");
-    body.className = "timeline-body";
-    const title = document.createElement("strong");
-    title.textContent = eventLabel(event);
-    body.appendChild(title);
+    const row = document.createElement("li");
+    row.className = `event-row event-row--${item.side}`;
 
-    const detail = document.createElement("span");
-    const player = event.playerName ? ` · ${event.playerName}` : "";
-    const assist = event.assistName ? ` (assist: ${event.assistName})` : "";
-    detail.textContent = ` — ${event.teamName}${player}${assist}`;
-    body.appendChild(detail);
+    const leftContent = createContent(item, "home");
+    const leftIconSlot = document.createElement("div");
+    leftIconSlot.className = "event-icon-slot";
+    if (item.side === "home") {
+      leftIconSlot.appendChild(createEventIcon(item.icon));
+    }
 
-    item.appendChild(minute);
-    item.appendChild(body);
-    timeline.appendChild(item);
+    const minute = document.createElement("div");
+    minute.className = "event-minute";
+    minute.setAttribute(
+      "aria-label",
+      `Minute ${item.minute}${item.stoppageMinute > 0 ? `+${item.stoppageMinute}` : ""}'`,
+    );
+    const minuteMain = document.createElement("span");
+    minuteMain.textContent = `${item.minute}'`;
+    minute.appendChild(minuteMain);
+    if (item.stoppageMinute > 0) {
+      const added = document.createElement("span");
+      added.className = "event-minute-added";
+      added.textContent = `+${item.stoppageMinute}`;
+      minute.appendChild(added);
+    }
+
+    const rightIconSlot = document.createElement("div");
+    rightIconSlot.className = "event-icon-slot";
+    if (item.side === "away") {
+      rightIconSlot.appendChild(createEventIcon(item.icon));
+    }
+    const rightContent = createContent(item, "away");
+
+    row.appendChild(leftContent);
+    row.appendChild(leftIconSlot);
+    row.appendChild(minute);
+    row.appendChild(rightIconSlot);
+    row.appendChild(rightContent);
+    timeline.appendChild(row);
   }
 }
 
@@ -106,7 +160,10 @@ if (root) {
         statusElement.classList.toggle("badge-accent", snapshot.status === "live");
       }
       if (timelineElement) {
-        renderTimeline(timelineElement, snapshot.events);
+        renderTimeline(
+          timelineElement,
+          buildEventTimeline(snapshot.events, snapshot.homeTeamId, snapshot.awayTeamId),
+        );
       }
       if (updatedElement) {
         updatedElement.textContent = `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString(

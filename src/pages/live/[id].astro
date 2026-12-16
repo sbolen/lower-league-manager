@@ -1,12 +1,10 @@
 ---
+import EventContent from "../../components/public/EventContent.astro";
+import EventIcon from "../../components/public/EventIcon.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { env } from "cloudflare:workers";
-import {
-  formatEventMinute,
-  getLiveEventLabel,
-  getMatchLiveSnapshot,
-  type LiveEventView,
-} from "../../lib/live";
+import { formatEventMinute, getMatchLiveSnapshot } from "../../lib/live";
+import { buildEventTimeline } from "../../lib/live-timeline";
 import { formatKickoff, parsePositiveInteger } from "../../lib/validation";
 
 const matchId = parsePositiveInteger(Astro.params.id ?? "");
@@ -23,13 +21,9 @@ const statusLabels: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-function eventText(event: LiveEventView): string {
-  if (event.eventType === "goal") {
-    const scorer = event.playerName ?? "Team goal";
-    return event.assistName ? `${scorer} (assist: ${event.assistName})` : scorer;
-  }
-  return event.playerName ? `${event.playerName}` : "Team";
-}
+const timelineItems = snapshot
+  ? buildEventTimeline(snapshot.events, snapshot.homeTeamId, snapshot.awayTeamId)
+  : [];
 ---
 
 <BaseLayout
@@ -98,31 +92,57 @@ function eventText(event: LiveEventView): string {
         </div>
       </section>
 
-      <section class="panel stack" aria-labelledby="timeline-heading">
-        <h2 id="timeline-heading">Match events</h2>
-        <ol class="live-timeline" data-live-timeline>
-          {snapshot.events.length === 0 ? (
-            <li class="hint">No events recorded yet.</li>
+      <section class="panel stack live-events-panel" aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading" class="events-heading">
+          Events
+        </h2>
+        <ol class="event-feed" data-live-timeline>
+          {timelineItems.length === 0 ? (
+            <li class="event-feed-empty hint">No events recorded yet.</li>
           ) : (
-            snapshot.events.map((event) => (
-              <li class="timeline-event">
-                <span class="timeline-minute">
-                  {formatEventMinute(event.minute, event.stoppageMinute)}
-                </span>
-                <span class="timeline-body">
-                  <strong>{getLiveEventLabel(event)}</strong>
-                  <span>
-                    {" "}
-                    — {event.teamName}
-                    {event.eventType === "goal"
-                      ? ` · ${eventText(event)}`
-                      : event.playerName
-                        ? ` · ${eventText(event)}`
-                        : ""}
-                  </span>
-                </span>
-              </li>
-            ))
+            timelineItems.map((item) =>
+              item.kind === "divider" ? (
+                <li class="event-divider" role="separator">
+                  <span class="event-divider-label">{item.label}</span>
+                </li>
+              ) : (
+                <li class:list={["event-row", `event-row--${item.side}`]}>
+                  <div
+                    class:list={[
+                      "event-content",
+                      "event-content--home",
+                      item.side !== "home" && "event-content--empty",
+                    ]}
+                  >
+                    <EventContent item={item} side="home" />
+                  </div>
+                  <div class="event-icon-slot">
+                    {item.side === "home" && <EventIcon icon={item.icon} />}
+                  </div>
+                  <div
+                    class="event-minute"
+                    aria-label={`Minute ${formatEventMinute(item.minute, item.stoppageMinute)}`}
+                  >
+                    <span>{item.minute}'</span>
+                    {item.stoppageMinute > 0 && (
+                      <span class="event-minute-added">+{item.stoppageMinute}</span>
+                    )}
+                  </div>
+                  <div class="event-icon-slot">
+                    {item.side === "away" && <EventIcon icon={item.icon} />}
+                  </div>
+                  <div
+                    class:list={[
+                      "event-content",
+                      "event-content--away",
+                      item.side !== "away" && "event-content--empty",
+                    ]}
+                  >
+                    <EventContent item={item} side="away" />
+                  </div>
+                </li>
+              ),
+            )
           )}
         </ol>
         <p class="hint" data-live-updated>

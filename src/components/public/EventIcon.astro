@@ -1,0 +1,18 @@
+---
+import { GOAL_ICON_SVG, type TimelineEventItem } from "../../lib/live-timeline";
+
+interface Props {
+  icon: TimelineEventItem["icon"];
+}
+
+const { icon } = Astro.props;
+---
+
+{icon === "goal" ? (
+  <span class="event-icon" aria-hidden="true" set:html={GOAL_ICON_SVG} />
+) : (
+  <span
+    class:list={["event-card", icon === "yellow_card" ? "event-card--yellow" : "event-card--red"]}
+    aria-hidden="true"
+  />
+)}
