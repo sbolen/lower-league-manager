@@ -1,0 +1,483 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T19:32:50.644Z",
+  "title": "Design System: Lower League Manager",
+  "extensions": {
+    "colorMeta": {
+      "pitch-green": {
+        "role": "primary",
+        "displayName": "Pitch Green",
+        "canonical": "#12613a",
+        "tonalRamp": [
+          "#010f06",
+          "#092d1a",
+          "#154e30",
+          "#287149",
+          "#4c9469",
+          "#7cb491",
+          "#aed4bb",
+          "#ddf6e5"
+        ]
+      },
+      "pitch-green-deep": {
+        "role": "primary",
+        "displayName": "Pitch Green Deep",
+        "canonical": "#0b462a",
+        "tonalRamp": [
+          "#030e07",
+          "#122b1d",
+          "#234c35",
+          "#386e50",
+          "#5a9070",
+          "#86b196",
+          "#b4d2be",
+          "#e1f4e7"
+        ]
+      },
+      "pitch-green-soft": {
+        "role": "primary",
+        "displayName": "Pitch Green Soft",
+        "canonical": "#e4f0e8",
+        "tonalRamp": [
+          "#090c0a",
+          "#222623",
+          "#3c443f",
+          "#5a645d",
+          "#7b857e",
+          "#9fa8a2",
+          "#c5cbc7",
+          "#ebf0ed"
+        ]
+      },
+      "pitch-green-bright": {
+        "role": "primary",
+        "displayName": "Bright Pitch Green",
+        "canonical": "#6fd19a",
+        "tonalRamp": [
+          "#001005",
+          "#002e17",
+          "#00512c",
+          "#007544",
+          "#319864",
+          "#6db88d",
+          "#a5d7b8",
+          "#d8f8e3"
+        ]
+      },
+      "pitch-green-bright-hover": {
+        "role": "primary",
+        "displayName": "Bright Pitch Green Hover",
+        "canonical": "#96e3b6",
+        "tonalRamp": [
+          "#000f06",
+          "#072d1a",
+          "#114e31",
+          "#22724b",
+          "#48946b",
+          "#7ab592",
+          "#acd4bc",
+          "#dcf6e6"
+        ]
+      },
+      "pitch-green-night-soft": {
+        "role": "primary",
+        "displayName": "Night Pitch Tint",
+        "canonical": "#1b3327",
+        "tonalRamp": [
+          "#070d09",
+          "#1c2822",
+          "#34473d",
+          "#4e685a",
+          "#6f8a7b",
+          "#95ab9f",
+          "#becec5",
+          "#e7f1ec"
+        ]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#f5f4ee",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#43423e",
+          "#62615c",
+          "#83827d",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeec"
+        ]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#17231d",
+        "tonalRamp": [
+          "#090c0a",
+          "#202723",
+          "#3a453f",
+          "#57655e",
+          "#78867f",
+          "#9ca8a2",
+          "#c3cbc7",
+          "#eaf0ed"
+        ]
+      },
+      "moss-grey": {
+        "role": "neutral",
+        "displayName": "Moss Grey",
+        "canonical": "#4f6057",
+        "tonalRamp": [
+          "#080c0a",
+          "#1f2723",
+          "#39463f",
+          "#55665d",
+          "#75877e",
+          "#9aa9a1",
+          "#c2ccc6",
+          "#eaf0ed"
+        ]
+      },
+      "rule-grey": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "canonical": "#d6ddd7",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232623",
+          "#3f433f",
+          "#5d635e",
+          "#7e847f",
+          "#a1a7a2",
+          "#c6cac7",
+          "#edefed"
+        ]
+      },
+      "ink-on-pitch": {
+        "role": "neutral",
+        "displayName": "Ink on Pitch",
+        "canonical": "#08120c",
+        "tonalRamp": [
+          "#090c0a",
+          "#212723",
+          "#3b453f",
+          "#58655d",
+          "#79867e",
+          "#9da8a1",
+          "#c4cbc6",
+          "#ebf0ed"
+        ]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#0f1713",
+        "tonalRamp": [
+          "#090c0a",
+          "#222624",
+          "#3d4440",
+          "#5a645f",
+          "#7b8580",
+          "#9fa7a3",
+          "#c5cbc8",
+          "#ecefed"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#16221c",
+        "tonalRamp": [
+          "#090c0a",
+          "#202723",
+          "#3a453f",
+          "#57655e",
+          "#78867f",
+          "#9ca8a2",
+          "#c3cbc7",
+          "#eaf0ed"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#edf4ef",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232624",
+          "#3f4340",
+          "#5d635f",
+          "#7e8480",
+          "#a1a6a3",
+          "#c6cac7",
+          "#edefed"
+        ]
+      },
+      "night-moss": {
+        "role": "neutral",
+        "displayName": "Night Moss",
+        "canonical": "#b3c5ba",
+        "tonalRamp": [
+          "#080c0a",
+          "#202723",
+          "#39453e",
+          "#56665c",
+          "#76877d",
+          "#9ba9a0",
+          "#c2ccc6",
+          "#eaf0ec"
+        ]
+      },
+      "night-rule": {
+        "role": "neutral",
+        "displayName": "Night Rule",
+        "canonical": "#2b3d33",
+        "tonalRamp": [
+          "#080d0a",
+          "#1e2822",
+          "#38463e",
+          "#53675c",
+          "#74887c",
+          "#99aaa0",
+          "#c1cdc6",
+          "#e9f1ec"
+        ]
+      },
+      "ember": {
+        "role": "tertiary",
+        "displayName": "Ember Focus",
+        "canonical": "#c2410c",
+        "tonalRamp": [
+          "#1e0100",
+          "#490b00",
+          "#7a1800",
+          "#ad2c00",
+          "#d55325",
+          "#ee8362",
+          "#ffb49c",
+          "#ffe1d1"
+        ]
+      },
+      "ember-bright": {
+        "role": "tertiary",
+        "displayName": "Bright Ember Focus",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#160800",
+          "#391f00",
+          "#623800",
+          "#8b5400",
+          "#af7600",
+          "#cb9d31",
+          "#e5c584",
+          "#ffecc3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero H1; one per page."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section H2 headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles; callout titles use 1.1rem."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Site wordmark beside the pitch mark."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Hero introduction; capped at 40rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default copy at 1.6 line-height."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase eyebrow kicker above the hero headline."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 1px 2px rgb(0 0 0 / 4%)",
+        "purpose": "Feature cards only; the only shadow in the system."
+      }
+    ],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "description": "Synthesized canonical primary action from the incumbent tokens; not yet used in pages.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save result</button>",
+      "css": ".ds-btn-primary {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  min-height: 2.75rem;\n  padding: 0.65rem 1.1rem;\n  border: 1px solid var(--color-accent);\n  border-radius: 0.5rem;\n  background: var(--color-accent);\n  color: var(--color-on-accent);\n  font-family: var(--font-sans);\n  font-size: 1rem;\n  font-weight: 700;\n  line-height: 1.2;\n  cursor: pointer;\n}\n.ds-btn-primary:hover {\n  background: var(--color-accent-hover);\n  border-color: var(--color-accent-hover);\n}\n.ds-btn-primary:active { transform: translateY(1px); }\n.ds-btn-primary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "description": "Synthesized canonical secondary action from the incumbent tokens; not yet used in pages.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Cancel</button>",
+      "css": ".ds-btn-secondary {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  min-height: 2.75rem;\n  padding: 0.65rem 1.1rem;\n  border: 1px solid var(--color-border);\n  border-radius: 0.5rem;\n  background: var(--color-surface);\n  color: var(--color-accent);\n  font-family: var(--font-sans);\n  font-size: 1rem;\n  font-weight: 700;\n  line-height: 1.2;\n  cursor: pointer;\n}\n.ds-btn-secondary:hover {\n  background: var(--color-accent-soft);\n  color: var(--color-accent-hover);\n}\n.ds-btn-secondary:active { transform: translateY(1px); }\n.ds-btn-secondary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "description": "Synthesized canonical form field from the incumbent tokens; not yet used in pages.",
+      "html": "<label class=\"ds-field\">\n  <span class=\"ds-field-label\">Team name</span>\n  <input class=\"ds-input\" type=\"text\" placeholder=\"e.g. Riverside Athletic\" />\n  <span class=\"ds-field-hint\">Shown on public team pages.</span>\n</label>",
+      "css": ".ds-field {\n  display: grid;\n  gap: 0.4rem;\n  max-width: 24rem;\n  color: var(--color-text);\n  font-family: var(--font-sans);\n}\n.ds-field-label {\n  font-size: 0.875rem;\n  font-weight: 700;\n  line-height: 1.4;\n}\n.ds-input {\n  min-height: 2.75rem;\n  padding: 0.6rem 0.75rem;\n  border: 1px solid var(--color-border);\n  border-radius: 0.5rem;\n  background: var(--color-surface);\n  color: var(--color-text);\n  font-family: var(--font-sans);\n  font-size: 1rem;\n  line-height: 1.4;\n}\n.ds-input::placeholder { color: var(--color-muted); }\n.ds-input:hover { border-color: var(--color-muted); }\n.ds-input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-color: var(--color-accent); }\n.ds-field-hint {\n  color: var(--color-muted);\n  font-size: 0.875rem;\n  line-height: 1.5;\n}"
+    },
+    {
+      "name": "Text Link",
+      "kind": "nav",
+      "description": "Inline link using the single pitch-green accent.",
+      "html": "<a class=\"ds-link\" href=\"#\">View league table</a>",
+      "css": ".ds-link {\n  color: var(--color-accent);\n  font-family: var(--font-sans);\n  text-underline-offset: 0.15em;\n}\n.ds-link:hover { color: var(--color-accent-hover); }\n.ds-link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Site Header & Brand",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "Quiet masthead with inline pitch-mark favicon and wordmark.",
+      "html": "<header class=\"ds-site-header\">\n  <div class=\"ds-site-header-inner\">\n    <a class=\"ds-brand\" href=\"#\">\n      <svg class=\"ds-brand-mark\" viewBox=\"0 0 64 64\" aria-hidden=\"true\">\n        <rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#12613a\" />\n        <g fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n          <rect x=\"10\" y=\"12\" width=\"44\" height=\"40\" rx=\"3\" />\n          <path d=\"M32 12v40\" />\n          <circle cx=\"32\" cy=\"32\" r=\"7\" />\n        </g>\n      </svg>\n      <span>Lower League Manager</span>\n    </a>\n  </div>\n</header>",
+      "css": ".ds-site-header {\n  border-bottom: 1px solid var(--color-border);\n  background: var(--color-surface);\n}\n.ds-site-header-inner {\n  display: flex;\n  align-items: center;\n  min-height: 4rem;\n  width: min(100% - 2 * clamp(1rem, 4vw, 2rem), 72rem);\n  margin-inline: auto;\n}\n.ds-brand {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.65rem;\n  min-height: 2.75rem;\n  color: var(--color-text);\n  font-family: var(--font-sans);\n  font-size: 1.05rem;\n  font-weight: 750;\n  letter-spacing: -0.01em;\n  text-decoration: none;\n}\n.ds-brand:hover { color: var(--color-text); }\n.ds-brand-mark {\n  width: 2rem;\n  height: 2rem;\n  border-radius: 0.45rem;\n}\n.ds-brand:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Eyebrow",
+      "kind": "custom",
+      "refersTo": "eyebrow",
+      "description": "Uppercase label that names the page purpose above the hero headline.",
+      "html": "<p class=\"ds-eyebrow\">Open-source football league toolkit</p>",
+      "css": ".ds-eyebrow {\n  margin: 0;\n  color: var(--color-accent);\n  font-family: var(--font-sans);\n  font-size: 0.8rem;\n  font-weight: 700;\n  letter-spacing: 0.08em;\n  line-height: 1.6;\n  text-transform: uppercase;\n}"
+    },
+    {
+      "name": "Feature Card",
+      "kind": "card",
+      "refersTo": "feature-card",
+      "description": "Informational index card in the feature grid; not interactive.",
+      "html": "<article class=\"ds-feature-card\">\n  <h3>League table</h3>\n  <p>Standings calculated from entered results with configurable tiebreakers and sortable columns.</p>\n</article>",
+      "css": ".ds-feature-card {\n  padding: 1.25rem 1.3rem;\n  border: 1px solid var(--color-border);\n  border-radius: 0.9rem;\n  background: var(--color-surface);\n  color: var(--color-text);\n  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);\n  font-family: var(--font-sans);\n}\n.ds-feature-card h3 {\n  margin: 0 0 0.4rem;\n  font-size: 1.05rem;\n  font-weight: 700;\n  line-height: 1.3;\n}\n.ds-feature-card p {\n  margin: 0;\n  color: var(--color-muted);\n  font-size: 0.96rem;\n  line-height: 1.6;\n}"
+    },
+    {
+      "name": "Callout",
+      "kind": "card",
+      "refersTo": "callout",
+      "description": "Soft green tinted notice with a full 1px border; never a left stripe.",
+      "html": "<aside class=\"ds-callout\">\n  <h2>Project status</h2>\n  <p>The foundation is in place: Astro on Cloudflare Workers with a D1 database binding and automated checks.</p>\n</aside>",
+      "css": ".ds-callout {\n  padding: 1.25rem 1.4rem;\n  border: 1px solid var(--color-border);\n  border-radius: 0.75rem;\n  background: var(--color-accent-soft);\n  color: var(--color-text);\n  font-family: var(--font-sans);\n}\n.ds-callout h2 {\n  margin: 0 0 0.4rem;\n  font-size: 1.1rem;\n  font-weight: 700;\n  line-height: 1.3;\n}\n.ds-callout p {\n  margin: 0;\n  line-height: 1.6;\n}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Touchline Ledger",
+    "overview": "Lower League Manager should feel like a well-kept touchline ledger: calm, orderly, and easy to trust. Warm paper tones and forest-green ink carry the page, plain words label every action, and tables get the space and precision they deserve. Decoration stays out of the way; every visual choice should help a volunteer record a result or a supporter read the standings without friction.\n\nThe system is **calm, practical, and trustworthy**. It translates the order and legibility of a volunteer's record book into a responsive, accessible web interface: information is the main event, paper and surface tones separate regions, 1px rules define boundaries, and green is reserved for interaction and emphasis. Explicitly rejected are **broadcast sports graphics** (neon highlight bars, aggressive all-caps tickers, glossy dark panels, hype-driven motion) and **legacy sports-plugin sites** (unspaced data walls, beveled buttons, flashing widgets, cluttered sidebars, poor mobile behavior).",
+    "keyCharacteristics": [
+      "Warm paper background and chalk-white surfaces with deep ink-green text; forest green is the single accent hue (brightened in dark mode).",
+      "System sans-serif typography with fluid display and headline sizes, clear weight hierarchy, and comfortable line lengths.",
+      "1px structural rules, modest corner radii (0.45rem–0.9rem), and a single hairline card shadow.",
+      "Soft green tinted callouts and a high-contrast ember focus ring; light and dark color schemes are both first-class.",
+      "Flat, tonal depth: hierarchy comes from surface contrast and borders, never heavy shadows."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Forest green is the only accent hue; every link, brand mark, eyebrow, and primary action draws from the pitch-green family. Never introduce a second accent color; dark mode brightens green instead of shifting its hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Paper Rule",
+        "body": "Large surfaces stay neutral: warm paper for the page, chalk or night-surface for content. Keep green for interaction, emphasis, and soft callout tints so that text and tables remain the dominant visual.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ember-Only-Focus Rule",
+        "body": "Ember and ember-bright mark keyboard focus and nothing else. Never use orange for decoration, validation, status badges, or chart series.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tight Heading, Relaxed Body Rule",
+        "body": "Headlines tighten tracking and leading (-0.03em/1.1 for display, -0.02em/1.2 for headline) while body copy keeps a 1.6 line-height and a 40rem measure. Preserve that contrast rather than tightening body copy to match headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Scoreboard Rule",
+        "body": "No display faces, no all-caps headings, and no decorative type. Numerals in tables should use `tabular-nums` so columns line up, and numbers never compete with headings for attention.",
+        "section": "typography"
+      },
+      {
+        "name": "The 72rem Ledger Rule",
+        "body": "All page content lives inside the centered 72rem container with fluid gutters. Do not add full-bleed content or a second container width without a deliberate exception.",
+        "section": "layout"
+      },
+      {
+        "name": "The Generous Section Gap Rule",
+        "body": "Use `clamp(3rem, 6vw, 4.5rem)` between major sections and keep internal gaps at 1rem or less. Larger spacing marks structural breaks; it never pads the inside of a card.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Lift Rule",
+        "body": "The only permitted shadow is `0 1px 2px rgb(0 0 0 / 4%)` on feature cards. Never add ambient, floating, modal, or glow shadows; use borders and tonal surfaces for every other layer.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Tint, Not Stripe Rule",
+        "body": "Callouts use a full 1px rule-grey border and a pitch-green-soft background tint. Never mark a callout or card with a colored left-side stripe.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Ledger Corner Rule",
+        "body": "Corners stay between 0.45rem and 0.9rem using the exact `xs`–`lg` radius tokens. Do not use pill shapes, heavily rounded cards, or sharp 0px corners.",
+        "section": "shapes"
+      },
+      {
+        "name": "The 1px Rule Rule",
+        "body": "Every framed surface is defined by a 1px solid rule-grey (or night-rule) border. Reserve thicker strokes for the 3px focus outline; never use decorative 2px+ borders.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "use pitch-green (`#12613a`) in light mode and pitch-green-bright (`#6fd19a`) in dark mode as the only accent hue, for links, brand mark, eyebrow, and primary actions.",
+      "keep the page on warm-paper (`#f5f4ee` / `#0f1713`) and content surfaces on chalk (`#ffffff`) or night-surface (`#16221c`), separated by 1px rule-grey (`#d6ddd7`) or night-rule (`#2b3d33`) borders.",
+      "keep corner radii within the `xs`–`lg` scale (0.45rem, 0.5rem, 0.75rem, 0.9rem).",
+      "show a 3px solid ember (`#c2410c` light / `#fbbf24` dark) outline with 2px offset on every `:focus-visible` element.",
+      "keep the single hairline shadow `0 1px 2px rgb(0 0 0 / 4%)` on feature cards only.",
+      "use the system sans stack, fluid clamp sizes, and 40rem–46rem prose measures.",
+      "use `tabular-nums` for numeric table columns when tables are introduced.",
+      "support both light and dark color schemes with the paired tokens; dark mode swaps values, not layout."
+    ],
+    "donts": [
+      "add heavy, ambient, floating, or glow shadows, or nest cards inside cards.",
+      "use colored left-border side stripes on callouts or cards; use a full 1px border and a soft background tint.",
+      "use broadcast sports graphics: neon highlight bars, aggressive all-caps tickers, glossy dark panels, or hype-driven motion.",
+      "imitate legacy sports-plugin sites: unspaced data walls, beveled buttons, flashing widgets, cluttered sidebars, or poor mobile behavior.",
+      "introduce a second accent hue or use ember/orange outside the focus outline.",
+      "use pill or capsule containers, sharp 0px corners, or radii above 0.9rem.",
+      "add decorative fonts, webfont requests, or a second type family.",
+      "hard-code club names, crests, or club-specific colors into the design system; the palette is club-agnostic."
+    ]
+  }
+}
