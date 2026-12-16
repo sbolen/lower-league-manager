@@ -84,6 +84,9 @@ a link to `/live/[id]`. The live match page server-renders the current score and
 polls `/api/public/matches/[id]/live` every 12 seconds (also on tab focus) and updates the score,
 status, and event timeline without a full reload.
 
+Team crests, when uploaded from the admin team page, appear centered above each club name on the
+live scoreboard in both the public Match Center and the admin live console.
+
 Live matches do not affect league tables or season statistics until the admin finishes the match,
 which marks it `completed` and copies the final score into the match record. Completed matches keep
 their event timeline on the same page.

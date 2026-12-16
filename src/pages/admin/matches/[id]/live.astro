@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import EventIcon from "../../../../components/public/EventIcon.astro";
 import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../../lib/admin";
+import { crestVersionUrl } from "../../../../lib/crests";
 import { dbFirst } from "../../../../lib/db";
 import {
   formatEventMinute,
@@ -31,6 +32,8 @@ interface MatchRow {
   away_team_id: number;
   home_team_name: string;
   away_team_name: string;
+  home_crest_updated_at: string | null;
+  away_crest_updated_at: string | null;
   competition_name: string;
   season_id: number;
   season_name: string;
@@ -43,6 +46,8 @@ const match = await dbFirst<MatchRow>(
   `SELECT
      m.id, m.status, m.home_team_id, m.away_team_id,
      ht.name AS home_team_name, at.name AS away_team_name,
+     (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = ht.id) AS home_crest_updated_at,
+     (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = at.id) AS away_crest_updated_at,
      c.name AS competition_name, c.season_id, s.name AS season_name,
      m.kickoff_at, v.name AS venue_name
    FROM matches m
@@ -60,6 +65,8 @@ if (!match) {
 }
 
 const liveConsoleUrl = `/admin/matches/${matchId}/live`;
+const homeCrestUrl = crestVersionUrl(match.home_team_id, match.home_crest_updated_at);
+const awayCrestUrl = crestVersionUrl(match.away_team_id, match.away_crest_updated_at);
 
 interface LiveStateRow {
   match_id: number;
@@ -546,11 +553,21 @@ const currentMinute = Number.isNaN(startedMs)
   ) : (
     <div class="stack-lg">
       <section class="panel live-scoreboard" aria-label="Live score">
-        <div class="live-team">{match.home_team_name}</div>
+        <div class="live-team">
+          {homeCrestUrl && (
+            <img class="live-team-crest" src={homeCrestUrl} alt="" width="64" height="64" />
+          )}
+          <span>{match.home_team_name}</span>
+        </div>
         <div class="live-score">
           {liveState.home_score}–{liveState.away_score}
         </div>
-        <div class="live-team">{match.away_team_name}</div>
+        <div class="live-team">
+          {awayCrestUrl && (
+            <img class="live-team-crest" src={awayCrestUrl} alt="" width="64" height="64" />
+          )}
+          <span>{match.away_team_name}</span>
+        </div>
         <div class="live-meta">
           <span class="badge badge-accent">Live</span>
           <span class="hint">Started {liveState.started_at.slice(11, 16)} UTC</span>

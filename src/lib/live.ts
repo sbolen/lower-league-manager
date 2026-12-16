@@ -1,3 +1,4 @@
+import { crestVersionUrl } from "./crests";
 import { dbAll, dbFirst } from "./db";
 import type { TimelineEventType } from "./live-timeline";
 import { getDisplayName } from "./public-data";
@@ -31,9 +32,11 @@ export interface LiveMatchSnapshot {
   homeTeamId: number;
   homeTeamName: string;
   homeTeamSlug: string;
+  homeCrestUrl: string | null;
   awayTeamId: number;
   awayTeamName: string;
   awayTeamSlug: string;
+  awayCrestUrl: string | null;
   status: LiveMatchStatus;
   homeScore: number | null;
   awayScore: number | null;
@@ -101,8 +104,10 @@ export async function getMatchLiveSnapshot(
     venue_name: string | null;
     home_team_name: string;
     home_team_slug: string;
+    home_crest_updated_at: string | null;
     away_team_name: string;
     away_team_slug: string;
+    away_crest_updated_at: string | null;
     live_match_id: number | null;
     live_home_score: number | null;
     live_away_score: number | null;
@@ -116,7 +121,9 @@ export async function getMatchLiveSnapshot(
        m.home_team_id, m.away_team_id, m.home_score, m.away_score, m.status,
        m.kickoff_at, m.updated_at AS match_updated_at, v.name AS venue_name,
        ht.name AS home_team_name, ht.slug AS home_team_slug,
+       (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = ht.id) AS home_crest_updated_at,
        at.name AS away_team_name, at.slug AS away_team_slug,
+       (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = at.id) AS away_crest_updated_at,
        ls.match_id AS live_match_id, ls.home_score AS live_home_score,
        ls.away_score AS live_away_score, ls.started_at AS live_started_at,
        ls.updated_at AS live_updated_at
@@ -209,9 +216,11 @@ export async function getMatchLiveSnapshot(
     homeTeamId: match.home_team_id,
     homeTeamName: match.home_team_name,
     homeTeamSlug: match.home_team_slug,
+    homeCrestUrl: crestVersionUrl(match.home_team_id, match.home_crest_updated_at),
     awayTeamId: match.away_team_id,
     awayTeamName: match.away_team_name,
     awayTeamSlug: match.away_team_slug,
+    awayCrestUrl: crestVersionUrl(match.away_team_id, match.away_crest_updated_at),
     status: isLive ? "live" : (match.status as LiveMatchStatus),
     homeScore: isLive ? match.live_home_score : match.home_score,
     awayScore: isLive ? match.live_away_score : match.away_score,

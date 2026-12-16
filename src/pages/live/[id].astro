@@ -64,6 +64,15 @@ const timelineItems = snapshot
 
       <section class="panel live-scoreboard" aria-label="Match score">
         <div class="live-team">
+          {snapshot.homeCrestUrl && (
+            <img
+              class="live-team-crest"
+              src={snapshot.homeCrestUrl}
+              alt=""
+              width="64"
+              height="64"
+            />
+          )}
           <a href={`/teams/${snapshot.homeTeamSlug}?season=${snapshot.seasonSlug}`}>
             {snapshot.homeTeamName}
           </a>
@@ -74,6 +83,15 @@ const timelineItems = snapshot
             : "–"}
         </div>
         <div class="live-team">
+          {snapshot.awayCrestUrl && (
+            <img
+              class="live-team-crest"
+              src={snapshot.awayCrestUrl}
+              alt=""
+              width="64"
+              height="64"
+            />
+          )}
           <a href={`/teams/${snapshot.awayTeamSlug}?season=${snapshot.seasonSlug}`}>
             {snapshot.awayTeamName}
           </a>
