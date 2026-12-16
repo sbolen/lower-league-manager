@@ -5,7 +5,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parseCompetitionForm, type CompetitionFormValues } from "../../../lib/admin-forms";
 import { dbAll } from "../../../lib/db";
-import { isUniqueConstraintError } from "../../../lib/validation";
+import { competitionKindLabel, isUniqueConstraintError } from "../../../lib/validation";
 
 const db = env.DB;
 
@@ -117,7 +117,7 @@ const competitions = await dbAll<{
         <p class="empty-state">No competitions yet.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" aria-label="All competitions">
             <thead>
               <tr>
                 <th scope="col">Season</th>
@@ -144,7 +144,7 @@ const competitions = await dbAll<{
                   <td>
                     <a href={`/admin/competitions/${competition.id}`}>{competition.name}</a>
                   </td>
-                  <td>{competition.kind}</td>
+                  <td>{competitionKindLabel(competition.kind)}</td>
                   <td class="numeric">{competition.display_order}</td>
                   <td class="numeric">{competition.team_count}</td>
                   <td class="numeric">{competition.match_count}</td>

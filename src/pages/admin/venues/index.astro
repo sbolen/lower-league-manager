@@ -87,7 +87,7 @@ const venues = await dbAll<{
         <p class="empty-state">No venues yet.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" aria-label="All venues">
             <thead>
               <tr>
                 <th scope="col">Venue</th>

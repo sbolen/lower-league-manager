@@ -34,6 +34,19 @@ export function tiebreakerLabel(value: string): string {
   return TIEBREAKER_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
 
+export function competitionKindLabel(value: string): string {
+  switch (value) {
+    case "league":
+      return "League";
+    case "cup":
+      return "Cup";
+    case "friendly":
+      return "Friendly";
+    default:
+      return value;
+  }
+}
+
 export function slugify(value: string): string {
   return value
     .normalize("NFKD")

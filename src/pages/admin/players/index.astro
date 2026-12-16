@@ -96,7 +96,7 @@ const players = await dbAll<{
         <p class="empty-state">No players yet.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" aria-label="All players">
             <thead>
               <tr>
                 <th scope="col">Player</th>

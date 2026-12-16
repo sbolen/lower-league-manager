@@ -35,7 +35,7 @@ const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? nu
     <p class="empty-state">No teams have been published yet.</p>
   ) : (
     <div class="table-wrap">
-      <table class="data-table" data-sortable>
+      <table class="data-table" data-sortable aria-label="Teams">
         <thead>
           <tr>
             <SortableTh label="Team" sortKey="team" />
@@ -56,6 +56,8 @@ const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? nu
                       alt=""
                       width="28"
                       height="28"
+                      loading="lazy"
+                      decoding="async"
                     />
                   )}
                   <a

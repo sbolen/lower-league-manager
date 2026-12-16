@@ -44,6 +44,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
               alt={`${profile.team.name} crest`}
               width="80"
               height="80"
+              decoding="async"
             />
           )}
           <div>
@@ -109,7 +110,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
             <p class="empty-state">No players have been assigned to this team for this season.</p>
           ) : (
             <div class="table-wrap">
-              <table class="data-table" data-sortable>
+              <table class="data-table" data-sortable aria-label={`${profile.team.name} squad`}>
                 <thead>
                   <tr>
                     <SortableTh label="No." sortKey="number" sortType="number" numeric />
@@ -141,7 +142,11 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
             <p class="empty-state">No fixtures have been entered for this team this season.</p>
           ) : (
             <div class="table-wrap">
-              <table class="data-table" data-sortable>
+              <table
+                class="data-table"
+                data-sortable
+                aria-label={`${profile.team.name} fixtures and results`}
+              >
                 <thead>
                   <tr>
                     <SortableTh label="Kickoff" sortKey="kickoff" />

@@ -374,7 +374,10 @@ function checkboxChecked(player: DisplayPlayer, formKey: string, checked: boolea
             </p>
           ) : (
             <div class="table-wrap">
-              <table class="data-table box-score-table">
+              <table
+                class="data-table box-score-table"
+                aria-label={`Box score — ${side.label}: ${side.teamName}`}
+              >
                 <thead>
                   <tr>
                     <th scope="col">Player</th>

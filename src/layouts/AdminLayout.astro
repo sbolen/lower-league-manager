@@ -13,9 +13,9 @@ const navItems = [
   { key: "dashboard", href: "/admin", label: "Dashboard" },
   { key: "seasons", href: "/admin/seasons", label: "Seasons" },
   { key: "competitions", href: "/admin/competitions", label: "Competitions" },
+  { key: "venues", href: "/admin/venues", label: "Venues" },
   { key: "teams", href: "/admin/teams", label: "Teams" },
   { key: "players", href: "/admin/players", label: "Players" },
-  { key: "venues", href: "/admin/venues", label: "Venues" },
   { key: "rosters", href: "/admin/rosters", label: "Rosters" },
   { key: "matches", href: "/admin/matches", label: "Fixtures & results" },
   { key: "export", href: "/admin/export", label: "Export" },
@@ -67,6 +67,9 @@ const error = Astro.url.searchParams.get("error");
           </ul>
         </nav>
         <div class="admin-header-actions">
+          <a class="btn btn-secondary btn-small" href="/">
+            View public site
+          </a>
           <button
             class="btn btn-secondary btn-small admin-nav-toggle"
             type="button"

@@ -95,7 +95,7 @@ const seasons = await dbAll<{
         <p class="empty-state">No seasons yet. Use “Add a season” to create the first one.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" aria-label="All seasons">
             <thead>
               <tr>
                 <th scope="col">Season</th>

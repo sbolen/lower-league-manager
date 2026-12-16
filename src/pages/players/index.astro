@@ -51,7 +51,11 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
               <a href={`/teams/${entry.team.slug}${seasonQuery}`}>{entry.team.name}</a>
             </h3>
             <div class="table-wrap">
-              <table class="data-table" data-sortable>
+              <table
+                class="data-table"
+                data-sortable
+                aria-label={`${entry.team.name} squad roster`}
+              >
                 <thead>
                   <tr>
                     <SortableTh label="No." sortKey="number" sortType="number" numeric />
@@ -85,7 +89,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
         <p class="empty-state">No active player profiles have been published yet.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table" data-sortable>
+          <table class="data-table" data-sortable aria-label="All active players">
             <thead>
               <tr>
                 <SortableTh label="Player" sortKey="player" />

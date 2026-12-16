@@ -76,7 +76,7 @@ const teamStatsCsvHref =
               <p class="empty-state">No teams are entered in this competition yet.</p>
             ) : (
               <div class="table-wrap">
-                <table class="data-table" data-sortable>
+                <table class="data-table standings-table" data-sortable aria-label="Season table">
                   <thead>
                     <tr>
                       <SortableTh label="#" sortKey="position" sortType="number" numeric />
@@ -152,7 +152,7 @@ const teamStatsCsvHref =
               <p class="empty-state">No completed results have been entered yet.</p>
             ) : (
               <div class="table-wrap">
-                <table class="data-table" data-sortable>
+                <table class="data-table" data-sortable aria-label="Match results">
                   <thead>
                     <tr>
                       <SortableTh label="Kickoff" sortKey="kickoff" />

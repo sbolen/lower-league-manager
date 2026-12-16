@@ -6,21 +6,21 @@ tables with click-to-sort column headings.
 
 ## Routes
 
-| Route             | Description                                                                 |
-| ----------------- | --------------------------------------------------------------------------- |
-| `/`               | Home page with live-match banner, current-season snapshot, and public links |
-| `/live`           | List of matches currently in progress                                       |
-| `/live/[id]`      | Live Match Center with auto-refreshing score and event timeline             |
-| `/table`          | Sortable league table with configurable columns                             |
-| `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup            |
-| `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters  |
-| `/teams`          | All teams with crests, short names, home venues, and season competitions    |
-| `/teams/[slug]`   | Team profile: crest, details, squad roster, and fixtures/results            |
-| `/crests/[id]`    | Team crest image (PNG/JPEG/WebP; cached, versioned by upload time)          |
-| `/players`        | Season squad rosters and the active player directory                        |
-| `/players/[slug]` | Public player profile and squad history                                     |
-| `/player-stats`   | Per-season player statistics table                                          |
-| `/team-stats`     | Team season table and completed match results                               |
+| Route             | Description                                                                  |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `/`               | Home page with live matches, league snapshot, public links, and toolkit info |
+| `/live`           | List of matches currently in progress                                        |
+| `/live/[id]`      | Live Match Center with auto-refreshing score and event timeline              |
+| `/table`          | Sortable league table with configurable columns                              |
+| `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup             |
+| `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters   |
+| `/teams`          | All teams with crests, short names, home venues, and season competitions     |
+| `/teams/[slug]`   | Team profile: crest, details, squad roster, and fixtures/results             |
+| `/crests/[id]`    | Team crest image (PNG/JPEG/WebP; cached, versioned by upload time)           |
+| `/players`        | Season squad rosters and the active player directory                         |
+| `/players/[slug]` | Public player profile and squad history                                      |
+| `/player-stats`   | Per-season player statistics table                                           |
+| `/team-stats`     | Team season table and completed match results                                |
 
 Season and competition selection uses query parameters with public slugs, for example:
 
@@ -94,9 +94,10 @@ their event timeline on the same page.
 ## Club crests
 
 Teams may optionally have a crest image uploaded from the admin team edit page (PNG, JPEG, or
-WebP, up to 1 MB). Crests are served by `/crests/[id]` with a short public cache header; public
-team links append a `?v=<updated_at>` version so replacing a crest refreshes browsers. The team
-profile shows the crest beside the team name, and the teams directory shows a small crest thumbnail.
+WebP, up to 1 MB and 2048 px per side). Public team links append a `?v=<updated_at>` version and
+crests are served by `/crests/[id]` with a one-year immutable cache for versioned requests (five
+minutes without a version), so replacing a crest refreshes browsers. The team profile shows the
+crest beside the team name, and the teams directory shows a small lazy-loaded crest thumbnail.
 
 ## Privacy and content rules
 

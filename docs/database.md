@@ -116,8 +116,9 @@ Optional club crest image per team, added in `0006_team_crests.sql`.
 | `image`      | Image bytes (`BLOB`, max 1 MB enforced by the admin upload)                       |
 | `updated_at` | Last upload timestamp; used as a version query string on public URLs              |
 
-Crests are served from `/crests/[team_id]` with `cache-control: public, max-age=300` and
-`nosniff`. Deleting a team removes its crest.
+Crests are served from `/crests/[team_id]` with `nosniff`; versioned `?v=` URLs use a one-year
+immutable public cache, while unversioned requests cache for five minutes. Deletion removes the
+crest via cascade.
 
 ### `competition_teams`
 

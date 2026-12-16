@@ -9,7 +9,7 @@ interface Props {
 const { label, sortKey, sortType = "text", numeric = false } = Astro.props;
 ---
 
-<th scope="col" class={numeric ? "numeric" : undefined} aria-sort="none">
+<th scope="col" class={numeric ? "sort-th numeric" : "sort-th"} aria-sort="none">
   <button
     class="sort-button"
     type="button"

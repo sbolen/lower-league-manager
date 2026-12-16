@@ -19,6 +19,16 @@ const seasonQuery =
     ? `?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
     : "";
 
+const heroTitle = context.competition
+  ? `${context.competition.name} at a glance`
+  : context.season
+    ? `${context.season.name} at a glance`
+    : "Your league at a glance";
+const heroLead =
+  context.season && context.competition
+    ? `Follow the ${context.season.name} season: the latest table, fixtures and results, teams, and player stats.`
+    : "Follow the latest tables, fixtures and results, teams, and player stats for your league.";
+
 const features = [
   {
     title: "League table",
@@ -73,12 +83,9 @@ const features = [
     </section>
   )}
   <section class="hero" aria-labelledby="hero-heading">
-    <h1 id="hero-heading">Run your league on your own data.</h1>
-    <p class="lead">
-      Lower League Manager gives amateur football clubs and leagues a simple way to record matches,
-      calculate standings and player statistics, and publish them on a fast, mobile-friendly
-      website.
-    </p>
+    <p class="eyebrow">{context.season ? context.season.name : "League home"}</p>
+    <h1 id="hero-heading">{heroTitle}</h1>
+    <p class="lead">{heroLead}</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href={`/table${seasonQuery}`}>
         View the league table
@@ -90,7 +97,7 @@ const features = [
   </section>
 
   {context.season && context.competition && (
-    <section class="section" aria-labelledby="snapshot-heading">
+    <section class="section home-snapshot" aria-labelledby="snapshot-heading">
       <div class="section-heading">
         <h2 id="snapshot-heading">{context.competition.name} snapshot</h2>
         <p>
@@ -107,7 +114,7 @@ const features = [
       ) : (
         <div class="stack section-body">
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table" aria-label="Current competition snapshot">
               <thead>
                 <tr>
                   <th scope="col" class="numeric">
@@ -181,11 +188,12 @@ const features = [
   </section>
 
   <section class="callout" aria-labelledby="data-heading">
-    <h2 id="data-heading">How the data gets here</h2>
+    <h2 id="data-heading">Run your league on your own data</h2>
     <p>
-      Tables, form, and season stats are calculated automatically from entered match results and
-      player box scores. Volunteers manage the league from a simple admin area — no third-party
-      score feeds are used.
+      Lower League Manager gives amateur football clubs and leagues a simple way to record matches,
+      calculate standings and player statistics, and publish them on a fast, mobile-friendly
+      website. Tables, form, and season stats are calculated automatically from entered results and
+      player box scores — no third-party score feeds are used.
     </p>
   </section>
 </BaseLayout>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  competitionKindLabel,
   DEFAULT_TIEBREAKERS,
   formatKickoff,
   isAllowedPhotoUrl,
@@ -104,6 +105,15 @@ describe("tiebreaker parsing", () => {
     expect(parseTiebreakersJson('["wins", "bogus"]')).toEqual(["wins"]);
     expect(tiebreakerLabel("head_to_head_points")).toBe("Head-to-head points");
     expect(TIEBREAKER_OPTIONS.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("competition kind labels", () => {
+  it("title-cases known competition types and preserves others", () => {
+    expect(competitionKindLabel("league")).toBe("League");
+    expect(competitionKindLabel("cup")).toBe("Cup");
+    expect(competitionKindLabel("friendly")).toBe("Friendly");
+    expect(competitionKindLabel("custom")).toBe("custom");
   });
 });
 

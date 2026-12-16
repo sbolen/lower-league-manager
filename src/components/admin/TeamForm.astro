@@ -96,6 +96,7 @@ const { values, venues, errors = [], submitLabel, cancelHref, crestUrl = null } 
           alt={`Current crest for ${values.name || "team"}`}
           width="88"
           height="88"
+          decoding="async"
         />
       </div>
     )}
@@ -109,7 +110,7 @@ const { values, venues, errors = [], submitLabel, cancelHref, crestUrl = null } 
         accept="image/png,image/jpeg,image/webp"
       />
       <p class="hint">
-        PNG, JPEG, or WebP, up to 1 MB.{" "}
+        PNG, JPEG, or WebP, up to 1 MB and 2048 px per side.{" "}
         {crestUrl ? "Leave blank to keep the current crest." : "Optional."}
       </p>
     </div>

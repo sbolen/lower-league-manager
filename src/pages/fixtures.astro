@@ -116,7 +116,7 @@ const seasonQuery = season ? `?season=${season.slug}` : "";
         <p class="empty-state">No matches match these filters.</p>
       ) : (
         <div class="table-wrap">
-          <table class="data-table" data-sortable>
+          <table class="data-table" data-sortable aria-label="Fixtures and results">
             <thead>
               <tr>
                 <SortableTh label="Kickoff" sortKey="kickoff" />

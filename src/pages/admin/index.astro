@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { dbAll, dbFirst } from "../../lib/db";
-import { parseTiebreakersJson, tiebreakerLabel } from "../../lib/validation";
+import { competitionKindLabel, parseTiebreakersJson, tiebreakerLabel } from "../../lib/validation";
 
 const db = env.DB;
 
@@ -63,7 +63,10 @@ const competitions = currentSeason
   <div class="page-header">
     <div>
       <h1 class="admin-title">Dashboard</h1>
-      <p>Set up seasons and divisions, then enter teams, players, fixtures, and results.</p>
+      <p>
+        Set up seasons, competitions, venues, teams, and players, then schedule fixtures and enter
+        results.
+      </p>
     </div>
     <a class="btn btn-primary" href="/admin/seasons">
       Add a season
@@ -82,6 +85,10 @@ const competitions = currentSeason
           <strong>Competitions</strong>
           <span>Add divisions, cups, and participating teams</span>
         </a>
+        <a class="action-tile" href="/admin/venues">
+          <strong>Venues</strong>
+          <span>Record pitches and addresses</span>
+        </a>
         <a class="action-tile" href="/admin/teams">
           <strong>Teams</strong>
           <span>Add your clubs and division opponents</span>
@@ -90,10 +97,6 @@ const competitions = currentSeason
           <strong>Players</strong>
           <span>Create player profiles and photo consent settings</span>
         </a>
-        <a class="action-tile" href="/admin/venues">
-          <strong>Venues</strong>
-          <span>Record pitches and addresses</span>
-        </a>
         <a class="action-tile" href="/admin/rosters">
           <strong>Rosters</strong>
           <span>Assign players and shirt numbers to a season squad</span>
@@ -101,6 +104,10 @@ const competitions = currentSeason
         <a class="action-tile" href="/admin/matches">
           <strong>Fixtures &amp; results</strong>
           <span>Schedule matches, enter final scores, and open box scores</span>
+        </a>
+        <a class="action-tile" href="/admin/export">
+          <strong>Export</strong>
+          <span>Download CSV snapshots for backups or sharing</span>
         </a>
       </div>
     </section>
@@ -124,7 +131,7 @@ const competitions = currentSeason
             </p>
           ) : (
             <div class="table-wrap">
-              <table class="data-table">
+              <table class="data-table" aria-label="Current season competitions">
                 <thead>
                   <tr>
                     <th scope="col">Competition</th>
@@ -149,7 +156,7 @@ const competitions = currentSeason
                       <td>
                         <a href={`/admin/competitions/${competition.id}`}>{competition.name}</a>
                       </td>
-                      <td>{competition.kind}</td>
+                      <td>{competitionKindLabel(competition.kind)}</td>
                       <td class="numeric">{competition.team_count}</td>
                       <td class="numeric">{competition.match_count}</td>
                       <td class="numeric">{competition.completed_count}</td>
@@ -186,13 +193,14 @@ const competitions = currentSeason
       <h2 id="setup-heading">Setup order</h2>
       <ol class="stack">
         <li>Create a season with its points values and tiebreakers.</li>
-        <li>Add a competition or division inside that season, then choose participating teams.</li>
-        <li>
-          Add venues and teams, then create player profiles and assign them to season rosters.
-        </li>
+        <li>Add a competition or division inside that season.</li>
+        <li>Add venues and then teams, choosing each team's home venue.</li>
+        <li>Create player profiles and assign them to season rosters.</li>
+        <li>Add participating teams to each competition.</li>
         <li>
           Schedule fixtures, mark them completed with final scores, and enter player box scores.
         </li>
+        <li>Use Export whenever you need CSV backups or sharing copies.</li>
       </ol>
       <p class="hint">
         Saved so far: {counts?.seasons ?? 0} seasons, {counts?.competitions ?? 0} competitions,{" "}

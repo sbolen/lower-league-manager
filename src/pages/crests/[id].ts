@@ -5,7 +5,7 @@ import { parsePositiveInteger } from "../../lib/validation";
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, url }) => {
   const teamId = parsePositiveInteger(params.id ?? "");
   if (teamId === null) {
     return new Response("Crest not found.", {
@@ -42,7 +42,10 @@ export const GET: APIRoute = async ({ params }) => {
   const headers = new Headers();
   headers.set("content-type", row.mime_type);
   headers.set("content-length", String(bytes.byteLength));
-  headers.set("cache-control", "public, max-age=300");
+  headers.set(
+    "cache-control",
+    url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "public, max-age=300",
+  );
   headers.set("x-content-type-options", "nosniff");
   return new Response(bytes, { headers });
 };

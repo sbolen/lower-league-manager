@@ -545,7 +545,14 @@ const currentMinute = Number.isNaN(startedMs)
       <section class="panel live-scoreboard" aria-label="Live score">
         <div class="live-team">
           {homeCrestUrl && (
-            <img class="live-team-crest" src={homeCrestUrl} alt="" width="64" height="64" />
+            <img
+              class="live-team-crest"
+              src={homeCrestUrl}
+              alt=""
+              width="64"
+              height="64"
+              decoding="async"
+            />
           )}
           <span>{match.home_team_name}</span>
         </div>
@@ -554,7 +561,14 @@ const currentMinute = Number.isNaN(startedMs)
         </div>
         <div class="live-team">
           {awayCrestUrl && (
-            <img class="live-team-crest" src={awayCrestUrl} alt="" width="64" height="64" />
+            <img
+              class="live-team-crest"
+              src={awayCrestUrl}
+              alt=""
+              width="64"
+              height="64"
+              decoding="async"
+            />
           )}
           <span>{match.away_team_name}</span>
         </div>

@@ -61,10 +61,10 @@ Go to **Teams** → **Add a team**.
 - Enter your own teams and each opponent in the division.
 - **Short name** (up to 12 characters, for example `RIV`) is useful in compact tables.
 - Choose a **Home venue** if the team has a regular ground.
-- **Club crest** — optionally upload a crest image (PNG, JPEG, or WebP, up to 1 MB). The crest appears
-  on the team's public profile and as a small mark in the teams list. Tick **Remove current crest**
-  to clear it, or upload a new file to replace it. Leave the file field blank when editing other
-  team details so the current crest stays in place.
+- **Club crest** — optionally upload a crest image (PNG, JPEG, or WebP, up to 1 MB and 2048 px per
+  side). The crest appears on the team's public profile and as a small mark in the teams list. Tick
+  **Remove current crest** to clear it, or upload a new file to replace it. Leave the file field
+  blank when editing other team details so the current crest stays in place.
 
 A team with fixtures or results cannot be deleted; remove those first if you really need to.
 
@@ -146,7 +146,7 @@ The live console is designed for a phone or tablet at the touchline.
 
 1. Choose **Start live match** at kickoff. The live score starts at 0–0, and supporters can follow
    the match at `/live/<match>` and from the **Fixtures** page.
-2. For each event, use the **Add event** panel for the relevant team:
+2. For each event, use the **Add Match Event** panel for the relevant team:
    - **Event** — Goal, Penalty scored, Penalty saved, Yellow card, or Red card.
    - **Minute** — defaults to the current elapsed match minute; change it if needed.
    - **Stoppage (optional)** — enter added time for events such as `90+3'` by setting Minute to 90 and

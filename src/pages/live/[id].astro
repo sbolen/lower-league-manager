@@ -106,6 +106,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
               alt=""
               width="64"
               height="64"
+              decoding="async"
             />
           )}
           <a href={`/teams/${snapshot.homeTeamSlug}?season=${snapshot.seasonSlug}`}>
@@ -125,6 +126,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
               alt=""
               width="64"
               height="64"
+              decoding="async"
             />
           )}
           <a href={`/teams/${snapshot.awayTeamSlug}?season=${snapshot.seasonSlug}`}>
