@@ -13,10 +13,34 @@ interface LiveSnapshot {
   status: "scheduled" | "live" | "completed" | "postponed" | "cancelled";
   homeTeamId: number;
   awayTeamId: number;
+  homeCrestUrl: string | null;
+  awayCrestUrl: string | null;
   homeScore: number | null;
   awayScore: number | null;
   updatedAt: string;
   events: TimelineEventInput[];
+}
+
+function syncCrest(container: HTMLElement | null, url: string | null): void {
+  if (!container) {
+    return;
+  }
+  let image = container.querySelector<HTMLImageElement>(".live-team-crest");
+  if (!url) {
+    image?.remove();
+    return;
+  }
+  if (!image) {
+    image = document.createElement("img");
+    image.className = "live-team-crest";
+    image.alt = "";
+    image.width = 64;
+    image.height = 64;
+    container.insertBefore(image, container.firstChild);
+  }
+  if (image.getAttribute("src") !== url) {
+    image.src = url;
+  }
 }
 
 const statusLabels: Record<LiveSnapshot["status"], string> = {
@@ -148,6 +172,8 @@ if (root) {
   const statusElement = root.querySelector<HTMLElement>("[data-live-status]");
   const timelineElement = root.querySelector<HTMLElement>("[data-live-timeline]");
   const updatedElement = root.querySelector<HTMLElement>("[data-live-updated]");
+  const homeTeamElement = root.querySelector<HTMLElement>('[data-live-team="home"]');
+  const awayTeamElement = root.querySelector<HTMLElement>('[data-live-team="away"]');
   let lastVersion = "";
   let timer: number | undefined;
 
@@ -161,12 +187,14 @@ if (root) {
         return;
       }
       const snapshot = (await response.json()) as LiveSnapshot;
-      const version = `${snapshot.status}|${snapshot.homeScore}|${snapshot.awayScore}|${snapshot.updatedAt}|${snapshot.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(",")}`;
+      const version = `${snapshot.status}|${snapshot.homeScore}|${snapshot.awayScore}|${snapshot.updatedAt}|${snapshot.homeCrestUrl ?? ""}|${snapshot.awayCrestUrl ?? ""}|${snapshot.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(",")}`;
       if (version === lastVersion) {
         return;
       }
       lastVersion = version;
 
+      syncCrest(homeTeamElement, snapshot.homeCrestUrl);
+      syncCrest(awayTeamElement, snapshot.awayCrestUrl);
       if (scoreElement) {
         scoreElement.textContent =
           snapshot.homeScore === null || snapshot.awayScore === null

@@ -63,7 +63,7 @@ const timelineItems = snapshot
       </div>
 
       <section class="panel live-scoreboard" aria-label="Match score">
-        <div class="live-team">
+        <div class="live-team" data-live-team="home">
           {snapshot.homeCrestUrl && (
             <img
               class="live-team-crest"
@@ -82,7 +82,7 @@ const timelineItems = snapshot
             ? `${snapshot.homeScore}–${snapshot.awayScore}`
             : "–"}
         </div>
-        <div class="live-team">
+        <div class="live-team" data-live-team="away">
           {snapshot.awayCrestUrl && (
             <img
               class="live-team-crest"
