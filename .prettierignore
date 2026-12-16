@@ -5,3 +5,5 @@ dist/
 .cloudflare/
 package-lock.json
 NEW_PROJECT_PROMPT.md
+.opencode/
+.impeccable/
