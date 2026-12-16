@@ -1,3 +1,4 @@
+import { crestVersionUrl } from "./crests";
 import { dbAll, dbFirst } from "./db";
 import {
   calculatePlayerSeasonStats,
@@ -117,6 +118,7 @@ export interface PublicTeamProfile {
     venueName: string | null;
     venueCity: string | null;
     venueRegion: string | null;
+    crestUrl: string | null;
   };
   competitions: Array<{ id: number; name: string; slug: string; kind: string }>;
   roster: RosterMember[];
@@ -633,10 +635,12 @@ export async function getPublicTeamBySlug(
     venue_name: string | null;
     venue_city: string | null;
     venue_region: string | null;
+    crest_updated_at: string | null;
   }>(
     db,
     `SELECT t.id, t.name, t.slug, t.short_name,
-            v.name AS venue_name, v.city AS venue_city, v.region AS venue_region
+            v.name AS venue_name, v.city AS venue_city, v.region AS venue_region,
+            (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
      WHERE t.slug = ?`,
@@ -710,6 +714,7 @@ export async function getPublicTeamBySlug(
       venueName: team.venue_name,
       venueCity: team.venue_city,
       venueRegion: team.venue_region,
+      crestUrl: crestVersionUrl(team.id, team.crest_updated_at),
     },
     competitions,
     roster,
@@ -720,8 +725,15 @@ export async function getPublicTeamBySlug(
 export async function listTeamsWithSeasonCompetitions(
   db: D1Database,
   seasonId: number | null,
-): Promise<Array<PublicTeam & { competitions: string[] }>> {
-  const teams = await listPublicTeams(db);
+): Promise<Array<PublicTeam & { competitions: string[]; crestUrl: string | null }>> {
+  const teams = await dbAll<PublicTeam & { crest_updated_at: string | null }>(
+    db,
+    `SELECT t.id, t.name, t.slug, t.short_name, v.name AS home_venue_name,
+            (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
+     FROM teams t
+     LEFT JOIN venues v ON v.id = t.home_venue_id
+     ORDER BY t.name`,
+  );
   const membership =
     seasonId !== null
       ? await dbAll<{ team_id: number; name: string }>(
@@ -742,7 +754,15 @@ export async function listTeamsWithSeasonCompetitions(
     }
     byTeam.set(row.team_id, list);
   }
-  return teams.map((team) => ({ ...team, competitions: byTeam.get(team.id) ?? [] }));
+  return teams.map((team) => ({
+    id: team.id,
+    name: team.name,
+    slug: team.slug,
+    short_name: team.short_name,
+    home_venue_name: team.home_venue_name,
+    competitions: byTeam.get(team.id) ?? [],
+    crestUrl: crestVersionUrl(team.id, team.crest_updated_at),
+  }));
 }
 
 export async function getSeasonFixtures(

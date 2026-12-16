@@ -105,6 +105,20 @@ hard-coded club identity.
 | `home_venue_id` | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted |
 | `notes`         | Optional free text                                                        |
 
+### `team_crests`
+
+Optional club crest image per team, added in `0006_team_crests.sql`.
+
+| Column       | Notes                                                                             |
+| ------------ | --------------------------------------------------------------------------------- |
+| `team_id`    | Primary key; references `teams(id)` with cascade delete                           |
+| `mime_type`  | `image/png`, `image/jpeg`, or `image/webp` (validated from file bytes by the app) |
+| `image`      | Image bytes (`BLOB`, max 1 MB enforced by the admin upload)                       |
+| `updated_at` | Last upload timestamp; used as a version query string on public URLs              |
+
+Crests are served from `/crests/[team_id]` with `cache-control: public, max-age=300` and
+`nosniff`. Deleting a team removes its crest.
+
 ### `competition_teams`
 
 Which teams participate in each competition/division. Composite primary key

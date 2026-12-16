@@ -4,6 +4,7 @@ import TeamForm from "../../../components/admin/TeamForm.astro";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parseTeamForm, type TeamFormValues } from "../../../lib/admin-forms";
+import { saveTeamCrest, validateCrestUpload } from "../../../lib/crests";
 import { dbAll } from "../../../lib/db";
 import { isUniqueConstraintError } from "../../../lib/validation";
 
@@ -26,11 +27,15 @@ if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
   const parsed = parseTeamForm(form);
   values = parsed.values;
-  errors = parsed.errors;
+  errors = [...parsed.errors];
+  const crest = await validateCrestUpload(form.get("crest"));
+  if (crest.error) {
+    errors.push(crest.error);
+  }
 
   if (errors.length === 0) {
     try {
-      await db
+      const result = await db
         .prepare(
           `INSERT INTO teams (name, slug, short_name, home_venue_id, notes)
            VALUES (?, ?, ?, ?, ?)`,
@@ -43,6 +48,15 @@ if (Astro.request.method === "POST") {
           values.notes || null,
         )
         .run();
+      const teamId = Number(result.meta.last_row_id);
+      if (crest.upload) {
+        try {
+          await saveTeamCrest(db, teamId, crest.upload);
+        } catch (crestError) {
+          await db.prepare("DELETE FROM teams WHERE id = ?").bind(teamId).run();
+          throw crestError;
+        }
+      }
       return Astro.redirect(adminRedirectUrl("/admin/teams", { notice: "Team created." }), 303);
     } catch (error) {
       console.error("Failed to create team", error);
@@ -60,9 +74,11 @@ const teams = await dbAll<{
   name: string;
   short_name: string | null;
   venue_name: string | null;
+  crest_updated_at: string | null;
 }>(
   db,
-  `SELECT t.id, t.name, t.short_name, v.name AS venue_name
+  `SELECT t.id, t.name, t.short_name, v.name AS venue_name,
+          (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
    FROM teams t
    LEFT JOIN venues v ON v.id = t.home_venue_id
    ORDER BY t.name`,
@@ -104,7 +120,18 @@ const teams = await dbAll<{
               {teams.map((team) => (
                 <tr>
                   <td>
-                    <a href={`/admin/teams/${team.id}`}>{team.name}</a>
+                    <span class="team-cell">
+                      {team.crest_updated_at && (
+                        <img
+                          class="team-crest-thumb"
+                          src={`/crests/${team.id}?v=${encodeURIComponent(team.crest_updated_at)}`}
+                          alt=""
+                          width="28"
+                          height="28"
+                        />
+                      )}
+                      <a href={`/admin/teams/${team.id}`}>{team.name}</a>
+                    </span>
                   </td>
                   <td>{team.short_name ?? "—"}</td>
                   <td>{team.venue_name ?? "—"}</td>

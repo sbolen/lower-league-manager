@@ -98,6 +98,7 @@ describe("database migrations", () => {
       "players",
       "seasons",
       "squad_members",
+      "team_crests",
       "teams",
       "venues",
     ]);

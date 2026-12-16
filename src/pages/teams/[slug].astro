@@ -36,9 +36,20 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
   ) : (
     <>
       <div class="page-header">
-        <div>
-          <h1 class="page-title">{profile.team.name}</h1>
-          <p>{context.season ? context.season.name : "Team profile"}</p>
+        <div class="team-title-row">
+          {profile.team.crestUrl && (
+            <img
+              class="team-crest"
+              src={profile.team.crestUrl}
+              alt={`${profile.team.name} crest`}
+              width="80"
+              height="80"
+            />
+          )}
+          <div>
+            <h1 class="page-title">{profile.team.name}</h1>
+            <p>{context.season ? context.season.name : "Team profile"}</p>
+          </div>
         </div>
         <a class="btn btn-secondary" href={`/teams${seasonQuery}`}>
           Back to teams

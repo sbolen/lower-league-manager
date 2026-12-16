@@ -14,8 +14,9 @@ tables with click-to-sort column headings.
 | `/table`          | Sortable league table with configurable columns                             |
 | `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup            |
 | `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters  |
-| `/teams`          | All teams with short names, home venues, and season competitions            |
-| `/teams/[slug]`   | Team profile: details, squad roster, and fixtures/results                   |
+| `/teams`          | All teams with crests, short names, home venues, and season competitions    |
+| `/teams/[slug]`   | Team profile: crest, details, squad roster, and fixtures/results            |
+| `/crests/[id]`    | Team crest image (PNG/JPEG/WebP; cached, versioned by upload time)          |
 | `/players`        | Season squad rosters and the active player directory                        |
 | `/players/[slug]` | Public player profile and squad history                                     |
 | `/player-stats`   | Per-season player statistics table                                          |
@@ -86,6 +87,13 @@ status, and event timeline without a full reload.
 Live matches do not affect league tables or season statistics until the admin finishes the match,
 which marks it `completed` and copies the final score into the match record. Completed matches keep
 their event timeline on the same page.
+
+## Club crests
+
+Teams may optionally have a crest image uploaded from the admin team edit page (PNG, JPEG, or
+WebP, up to 1 MB). Crests are served by `/crests/[id]` with a short public cache header; public
+team links append a `?v=<updated_at>` version so replacing a crest refreshes browsers. The team
+profile shows the crest beside the team name, and the teams directory shows a small crest thumbnail.
 
 ## Privacy and content rules
 

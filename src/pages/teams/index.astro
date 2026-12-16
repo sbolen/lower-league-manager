@@ -48,11 +48,22 @@ const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? nu
           {teams.map((team) => (
             <tr>
               <td data-sort-value={team.name.toLowerCase()}>
-                <a
-                  href={`/teams/${team.slug}${context.season ? `?season=${context.season.slug}` : ""}`}
-                >
-                  {team.name}
-                </a>
+                <span class="team-cell">
+                  {team.crestUrl && (
+                    <img
+                      class="team-crest-thumb"
+                      src={team.crestUrl}
+                      alt=""
+                      width="28"
+                      height="28"
+                    />
+                  )}
+                  <a
+                    href={`/teams/${team.slug}${context.season ? `?season=${context.season.slug}` : ""}`}
+                  >
+                    {team.name}
+                  </a>
+                </span>
               </td>
               <td>{team.short_name ?? "—"}</td>
               <td data-sort-value={(team.home_venue_name ?? "").toLowerCase()}>

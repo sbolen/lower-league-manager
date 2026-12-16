@@ -4,6 +4,12 @@ import TeamForm from "../../../components/admin/TeamForm.astro";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parseTeamForm, type TeamFormValues } from "../../../lib/admin-forms";
+import {
+  crestVersionUrl,
+  removeTeamCrest,
+  saveTeamCrest,
+  validateCrestUpload,
+} from "../../../lib/crests";
 import { dbAll, dbFirst } from "../../../lib/db";
 import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
 
@@ -37,6 +43,12 @@ const venues = await dbAll<{ id: number; name: string }>(
   db,
   "SELECT id, name FROM venues ORDER BY name",
 );
+const crestRow = await dbFirst<{ updated_at: string }>(
+  db,
+  "SELECT updated_at FROM team_crests WHERE team_id = ?",
+  teamId,
+);
+let crestUpdatedAt = crestRow?.updated_at ?? null;
 
 function valuesFromTeam(row: TeamRow): TeamFormValues {
   return {
@@ -67,7 +79,15 @@ if (Astro.request.method === "POST") {
   } else {
     const parsed = parseTeamForm(form);
     values = parsed.values;
-    errors = parsed.errors;
+    errors = [...parsed.errors];
+    const removeCrest = form.get("remove_crest") === "on";
+    const crest = await validateCrestUpload(form.get("crest"));
+    if (crest.error) {
+      errors.push(crest.error);
+    }
+    if (removeCrest && crest.upload) {
+      errors.push("Choose a new crest or remove the current crest, not both.");
+    }
 
     if (errors.length === 0) {
       try {
@@ -87,6 +107,12 @@ if (Astro.request.method === "POST") {
             teamId,
           )
           .run();
+        if (removeCrest) {
+          await removeTeamCrest(db, teamId);
+          crestUpdatedAt = null;
+        } else if (crest.upload) {
+          await saveTeamCrest(db, teamId, crest.upload);
+        }
         return Astro.redirect(
           adminRedirectUrl(`/admin/teams/${teamId}`, { notice: "Team saved." }),
           303,
@@ -96,7 +122,7 @@ if (Astro.request.method === "POST") {
         errors.push(
           isUniqueConstraintError(error)
             ? "A team with that name or slug already exists."
-            : "Could not save the team. Please try again.",
+            : "Could not save the team or crest. Please try again.",
         );
       }
     }
@@ -117,7 +143,13 @@ if (Astro.request.method === "POST") {
 
   <div class="stack-lg">
     <section class="panel">
-      <TeamForm values={values} venues={venues} errors={errors} submitLabel="Save team" />
+      <TeamForm
+        values={values}
+        venues={venues}
+        errors={errors}
+        submitLabel="Save team"
+        crestUrl={crestVersionUrl(teamId, crestUpdatedAt)}
+      />
     </section>
 
     <section class="panel" aria-labelledby="delete-team-heading">

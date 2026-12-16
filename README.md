@@ -11,7 +11,7 @@ Nothing in the application is specific to one club.
 
 - **Players** — squad rosters and player profiles.
 - **Player stats** — per-season statistics derived from match box scores and events.
-- **Teams** — team profiles, including division opponents.
+- **Teams** — team profiles with optional club crests, including division opponents.
 - **Team stats** — season records and match results.
 - **League table** — standings calculated from entered results, with configurable tiebreakers and
   client-side sortable columns.

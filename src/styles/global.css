@@ -884,6 +884,63 @@ th[aria-sort="descending"] .sort-indicator::before {
   margin-top: 1.5rem;
 }
 
+/* Club crests */
+
+.team-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.team-crest-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 0.45rem;
+  background: var(--color-surface);
+  padding: 0.1rem;
+}
+
+.team-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.team-crest {
+  width: 5rem;
+  height: 5rem;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  padding: 0.3rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.crest-upload-preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.crest-upload-preview img {
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  padding: 0.3rem;
+}
+
+input[type="file"].form-control {
+  padding: 0.45rem 0.6rem;
+}
+
 /* Live matchday */
 
 .live-scoreboard {
