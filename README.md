@@ -41,8 +41,12 @@ season aggregates.
 
 ```sh
 npm install
+npm run db:migrate:local
 npm run dev
 ```
+
+Apply the schema to your local D1 database before starting the dev server. Migrations are
+idempotent — re-running `npm run db:migrate:local` applies only new migration files.
 
 Open the URL printed by `npm run dev` (by default `http://localhost:4321`). The home page is a
 placeholder for the public site; `GET /api/health` checks that the Worker can reach the D1 binding
@@ -50,43 +54,62 @@ and returns `{"status":"ok","database":"ok"}` when everything is wired up.
 
 ### Scripts
 
-| Command                | Purpose                                                     |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm run dev`          | Start the local dev server with Workers runtime + local D1. |
-| `npm run build`        | Build the Worker and static assets for Cloudflare.          |
-| `npm run preview`      | Preview the production build locally.                       |
-| `npm run deploy`       | Build and deploy to Cloudflare (requires `cf auth login`).  |
-| `npm run typecheck`    | Generate Worker binding types and run `astro check`.        |
-| `npm test`             | Run unit tests once.                                        |
-| `npm run test:watch`   | Run unit tests in watch mode.                               |
-| `npm run format`       | Format the project with Prettier.                           |
-| `npm run format:check` | Check formatting without changing files.                    |
-| `npm run check`        | Run typecheck, formatting check, and tests (used by CI).    |
+| Command                               | Purpose                                                     |
+| ------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                         | Start the local dev server with Workers runtime + local D1. |
+| `npm run build`                       | Build the Worker and static assets for Cloudflare.          |
+| `npm run preview`                     | Preview the production build locally.                       |
+| `npm run deploy`                      | Build and deploy to Cloudflare (requires `cf auth login`).  |
+| `npm run db:migrate:local`            | Apply pending D1 migrations to the local database.          |
+| `npm run db:migrate:create -- <name>` | Create a new numbered D1 migration file in `migrations/`.   |
+| `npm run typecheck`                   | Generate Worker binding types and run `astro check`.        |
+| `npm test`                            | Run unit and schema tests once.                             |
+| `npm run test:watch`                  | Run tests in watch mode.                                    |
+| `npm run format`                      | Format the project with Prettier.                           |
+| `npm run format:check`                | Check formatting without changing files.                    |
+| `npm run check`                       | Run typecheck, formatting check, and tests (used by CI).    |
 
 ### Configuration
 
 Worker settings and bindings live in [`cloudflare.config.ts`](./cloudflare.config.ts):
 
 ```ts
-export default defineConfig({
+import { bindings, defineConfig } from "cf/config";
+
+export const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000001";
+
+export default defineConfig(({ mode }) => ({
   worker: {
     name: "lower-league-manager",
     compatibilityDate: "2026-12-16",
     env: {
-      DB: bindings.d1({ name: "lower-league-manager-db" }),
+      DB: bindings.d1(
+        mode === "development" || mode === "test"
+          ? { id: LOCAL_DATABASE_ID, name: "lower-league-manager-db" }
+          : { name: "lower-league-manager-db" },
+      ),
     },
     observability: { enabled: true },
   },
-});
+}));
 ```
 
 - To rename the Worker for your own deployment, change `worker.name`.
-- The D1 binding is named `DB`. Because it declares only a database `name`, `cf deploy` provisions
-  the database automatically if it does not exist. To use an existing database, add its `id` to the
-  binding.
+- The D1 binding is named `DB`. In development and test modes it uses a fixed local ID
+  (`LOCAL_DATABASE_ID`) so `npm run db:migrate:local` and the dev server share the same local
+  database. In production the `id` is omitted, so `cf deploy` provisions `lower-league-manager-db`
+  automatically if it does not exist; add an explicit `id` to the production binding to reuse an
+  existing database.
 - Local D1 state is stored under `.cloudflare/state/` and is not committed.
 - Do not put secrets in `cloudflare.config.ts`. Secrets and local development variables belong in
   `.dev.vars` / `.dev.vars.*` (ignored by git) or in Cloudflare secrets.
+
+### Database
+
+D1 migrations live in `migrations/`. The schema covers seasons, competitions/divisions, venues,
+teams, competition entries, players, squad members, fixtures/results, and player match stats, plus a
+derived `team_match_stats` view. See [docs/database.md](./docs/database.md) for the full table
+reference, constraints, and remote migration workflow.
 
 ### Deploying
 
@@ -112,13 +135,16 @@ will be documented as the project matures.
 ```text
 .
 ├── .github/workflows/ci.yml   # CI checks
-├── migrations/                # D1 migrations (added in Milestone 2)
+├── docs/                      # Database reference and workflow docs
+├── migrations/                # D1 SQL migrations
 ├── public/                    # Static assets copied as-is (favicon, etc.)
+├── scripts/                   # Local tooling (migration helper)
 ├── src/
 │   ├── layouts/               # Shared page layouts
 │   ├── lib/                   # Pure TypeScript helpers (stats engine to come)
 │   ├── pages/                 # Routes; `api/` holds JSON endpoints
 │   └── styles/                # Global CSS
+├── tests/                     # Schema tests (unit tests live beside source)
 ├── astro.config.mjs           # Astro + Cloudflare adapter configuration
 ├── cloudflare.config.ts       # Worker name, bindings, compatibility date
 └── vitest.config.ts           # Unit test configuration
@@ -127,7 +153,7 @@ will be documented as the project matures.
 ## Roadmap
 
 - [x] **Milestone 1** — Scaffold the project, MIT LICENSE, README, and basic CI/checks.
-- [ ] **Milestone 2** — Database schema and migrations for seasons, competitions/divisions, teams,
+- [x] **Milestone 2** — Database schema and migrations for seasons, competitions/divisions, teams,
       players, venues, fixtures/results, player match stats, and team match stats.
 - [ ] **Milestone 3** — Admin flow for creating a season/division and entering teams, players,
       fixtures, and results.

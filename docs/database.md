@@ -1,0 +1,200 @@
+# Database
+
+Lower League Manager stores all data in Cloudflare D1 (SQLite), bound to the Worker as `DB`. The
+schema is managed with numbered SQL migrations in [`migrations/`](../migrations). There are no
+stored season-aggregate or standings tables: those are derived from results and box scores so
+data cannot drift.
+
+## Migration workflow
+
+Create a new migration (using the next number automatically):
+
+```sh
+npm run db:migrate:create -- add_example_table
+```
+
+Edit the generated file in `migrations/`, then apply it locally:
+
+```sh
+npm run db:migrate:local
+```
+
+This runs `cf d1 migrations apply <LOCAL_DATABASE_ID> --local` against the same local SQLite state
+used by `npm run dev` (`.cloudflare/state/`). Additional `cf` arguments can be passed through after
+`--`, for example `npm run db:migrate:local -- --persist-to ./tmp-state`. Never edit a migration
+that has already been applied; add a new numbered migration instead.
+
+To apply migrations to the remote Cloudflare database, find the database ID with `npx cf d1 list`
+and run:
+
+```sh
+npx cf d1 migrations apply <DATABASE_ID>
+```
+
+`npm test` applies every migration to an in-memory SQLite database with Node's `node:sqlite`
+module and verifies constraints and the `team_match_stats` view (see
+[`tests/schema.test.ts`](../tests/schema.test.ts)). No database server or credentials are needed
+for tests.
+
+## Conventions
+
+- Primary keys are integer rowids (`INTEGER PRIMARY KEY AUTOINCREMENT`); public URLs use unique
+  `slug` columns so URLs stay readable and club-agnostic.
+- Dates without a time use ISO-8601 calendar dates (`YYYY-MM-DD`); timestamps use ISO-8601 UTC
+  strings (`YYYY-MM-DDTHH:MM:SS.sssZ`). `kickoff_at` stores an ISO-8601 date-time (UTC or with an
+  offset).
+- Booleans are `INTEGER` 0/1 with `CHECK` constraints.
+- Foreign keys are declared with explicit delete behavior and enforced by D1.
+- `updated_at` columns default to the insert time; the application updates them on edits.
+
+## Tables
+
+### `seasons`
+
+A season or playing year. Carries the scoring and tiebreaker configuration applied to every
+competition in that season.
+
+| Column                                     | Notes                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                       | Primary key                                                                                                                                   |
+| `name`, `slug`                             | Display name and unique URL slug                                                                                                              |
+| `start_date`, `end_date`                   | Optional ISO dates; `start_date <= end_date` when both are set                                                                                |
+| `is_current`                               | 0/1; a partial unique index allows only one current season                                                                                    |
+| `points_win`, `points_draw`, `points_loss` | Scoring values; defaults `3`, `1`, `0`                                                                                                        |
+| `tiebreakers`                              | JSON array applied after points; defaults to `["goal_difference","goals_scored","head_to_head_points","head_to_head_goal_difference","wins"]` |
+
+Allowed tiebreaker keys: `goal_difference`, `goals_scored`, `head_to_head_points`,
+`head_to_head_goal_difference`, `head_to_head_goals_scored`, `wins`, `fewest_losses`, `fair_play`.
+The default order already matches points → goal difference → goals scored → head-to-head points →
+head-to-head goal difference → wins.
+
+### `competitions`
+
+A league division, cup, or friendly competition belonging to one season.
+
+| Column                         | Notes                                                     |
+| ------------------------------ | --------------------------------------------------------- |
+| `id`                           | Primary key                                               |
+| `season_id`                    | References `seasons(id)`; deletes cascade                 |
+| `name`, `slug`                 | Unique within the season                                  |
+| `kind`                         | `league` (default), `cup`, or `friendly`                  |
+| `description`, `display_order` | Optional notes and ordering among a season's competitions |
+
+### `venues`
+
+Physical grounds or locations for fixtures.
+
+| Column                                                                       | Notes                        |
+| ---------------------------------------------------------------------------- | ---------------------------- |
+| `id`                                                                         | Primary key                  |
+| `name`, `slug`                                                               | Display name and unique slug |
+| `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country` | Optional address fields      |
+| `notes`                                                                      | Optional free text           |
+
+### `teams`
+
+A club or team — the deployment's own teams and division opponents are stored the same way, with no
+hard-coded club identity.
+
+| Column          | Notes                                                                     |
+| --------------- | ------------------------------------------------------------------------- |
+| `id`            | Primary key                                                               |
+| `name`, `slug`  | Display name and unique slug                                              |
+| `short_name`    | Optional 1–12 character abbreviation for compact tables                   |
+| `home_venue_id` | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted |
+| `notes`         | Optional free text                                                        |
+
+### `competition_teams`
+
+Which teams participate in each competition/division. Composite primary key
+`(competition_id, team_id)`; deleting a competition or team removes its entries.
+
+### `players`
+
+Public player profiles.
+
+| Column                    | Notes                                                            |
+| ------------------------- | ---------------------------------------------------------------- |
+| `id`                      | Primary key                                                      |
+| `first_name`, `last_name` | Required legal/display names                                     |
+| `display_name`            | Optional preferred name for public display                       |
+| `slug`                    | Unique profile slug                                              |
+| `position`                | `GK`, `DF`, `MF`, `FW`, or `NULL`                                |
+| `photo_url`               | Optional; **requires `photo_consent = 1`** (enforced by `CHECK`) |
+| `photo_consent`           | 0/1, defaults to `0`; set only after an admin confirms consent   |
+| `bio`                     | Optional short biography                                         |
+| `is_active`               | 0/1, defaults to `1`                                             |
+
+Public pages must only show a photo when `photo_url` is present and `photo_consent = 1`, and
+must follow the consent guidance in [PRODUCT.md](../PRODUCT.md) — especially for youth players.
+
+### `squad_members`
+
+Season roster entries linking a player to a team for a season, with an optional shirt number.
+
+- Composite primary key `(season_id, team_id, player_id)`.
+- `shirt_number` is optional, 1–99, and unique per team and season when present (partial unique
+  index, so multiple unnumbered players are allowed).
+- Deleting a season, team, or player cascades to its roster entries.
+
+### `matches`
+
+Fixtures and results in one table. A fixture becomes a result when it is marked `completed`.
+
+| Column                         | Notes                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `id`                           | Primary key                                                                               |
+| `competition_id`               | References `competitions(id)`; deletes cascade                                            |
+| `matchweek`                    | Optional positive integer                                                                 |
+| `home_team_id`, `away_team_id` | References `teams(id)`; must differ                                                       |
+| `venue_id`                     | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted                 |
+| `kickoff_at`                   | ISO-8601 date-time                                                                        |
+| `status`                       | `scheduled` (default), `completed`, `postponed`, or `cancelled`                           |
+| `home_score`, `away_score`     | Non-negative integers; required for `completed` and must be `NULL` for every other status |
+| `notes`                        | Optional free text                                                                        |
+
+### `player_match_stats`
+
+One row per player per match, keyed by `(match_id, player_id)` — the manually entered box score.
+
+| Column                      | Notes                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `match_id`, `player_id`     | Primary key; both cascade on delete                                                             |
+| `team_id`                   | Which side the player appeared for; a trigger enforces that it is the match's home or away team |
+| `started`                   | 0/1                                                                                             |
+| `minutes_played`            | Non-negative integer                                                                            |
+| `goals`, `assists`          | Non-negative integers                                                                           |
+| `yellow_cards`, `red_cards` | Non-negative integers                                                                           |
+| `clean_sheet`               | 0/1 (goalkeeper/team clean-sheet credit)                                                        |
+| `goals_conceded`            | Non-negative integer (goalkeeper)                                                               |
+
+Season appearances (any row with `started = 1` or `minutes_played > 0`) and other season aggregates
+are calculated from these rows by the stats engine rather than stored.
+
+### `team_match_stats` (view)
+
+A derived view, not a stored table. It produces two rows per completed match (home and away) with:
+
+`match_id`, `season_id`, `competition_id`, `team_id`, `opponent_team_id`, `is_home`, `goals_for`,
+`goals_against`, `goal_difference`, `result` (`win`/`draw`/`loss`), `points`, and `clean_sheet`.
+
+`points` uses the season's `points_win`/`points_draw`/`points_loss`, and `clean_sheet` is `1` when
+`goals_against = 0`. Because the view is derived, entering or editing a result — or changing a
+season's scoring values — updates team match stats and all downstream team aggregates automatically.
+Scheduled, postponed, and cancelled fixtures are excluded.
+
+## Entity relationships
+
+- A **season** has many **competitions**; each competition has many **competition teams** entries
+  linking to **teams**, and many **matches**.
+- A **match** belongs to one competition, references a home **team**, an away **team**, and an
+  optional **venue**.
+- A **season** has many **squad members** entries linking a **player** to a **team** with an
+  optional shirt number.
+- A **match** has many **player match stats** rows, each linking one **player** and the **team**
+  they played for in that match.
+- **Teams** may reference a home **venue**.
+- `team_match_stats` is a view over completed **matches**, **competitions**, and **seasons**.
+
+Matches access their season through `competitions.season_id`; season-level scoring and tiebreaker
+settings therefore apply uniformly to every competition in that season.

@@ -18,6 +18,8 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "db:migrate:local": "node scripts/migrate-local.mjs",
+    "db:migrate:create": "cf d1 migrations create",
     "check": "npm run typecheck && npm run format:check && npm test"
   },
   "dependencies": {
