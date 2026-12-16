@@ -1,0 +1,40 @@
+---
+import { MAX_TIEBREAKERS, TIEBREAKER_OPTIONS } from "../../lib/validation";
+
+interface Props {
+  selected: string[];
+}
+
+const { selected } = Astro.props;
+const positions = Array.from({ length: MAX_TIEBREAKERS }, (_, index) => index);
+---
+
+<fieldset class="fieldset">
+  <legend>Standings tiebreakers</legend>
+  <p class="hint">
+    Standings always sort by points first. Choose up to {MAX_TIEBREAKERS} tiebreakers in the order
+    they should be applied; leave a position as "None" to stop there.
+  </p>
+  <div class="form-grid">
+    {positions.map((index) => (
+      <div class="field">
+        <label for={`tiebreaker_${index + 1}`}>
+          Tiebreaker {index + 1}
+          {index === 0 ? " (after points)" : ""}
+        </label>
+        <select
+          class="form-control"
+          id={`tiebreaker_${index + 1}`}
+          name={`tiebreaker_${index + 1}`}
+        >
+          <option value="">None</option>
+          {TIEBREAKER_OPTIONS.map((option) => (
+            <option value={option.value} selected={selected[index] === option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    ))}
+  </div>
+</fieldset>

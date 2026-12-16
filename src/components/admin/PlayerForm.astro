@@ -1,0 +1,143 @@
+---
+import FormErrors from "./FormErrors.astro";
+
+interface PlayerValues {
+  first_name: string;
+  last_name: string;
+  display_name: string;
+  slug: string;
+  position: string;
+  photo_url: string;
+  photo_consent: boolean;
+  bio: string;
+  is_active: boolean;
+}
+
+interface Props {
+  values: PlayerValues;
+  errors?: string[];
+  submitLabel: string;
+  cancelHref?: string;
+}
+
+const { values, errors = [], submitLabel, cancelHref } = Astro.props;
+const positions = [
+  { value: "", label: "Not specified" },
+  { value: "GK", label: "Goalkeeper" },
+  { value: "DF", label: "Defender" },
+  { value: "MF", label: "Midfielder" },
+  { value: "FW", label: "Forward" },
+];
+---
+
+<form class="admin-form" method="post">
+  <FormErrors errors={errors} />
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="first_name">First name</label>
+      <input
+        class="form-control"
+        id="first_name"
+        name="first_name"
+        type="text"
+        required
+        maxlength="80"
+        value={values.first_name}
+      />
+    </div>
+    <div class="field">
+      <label for="last_name">Last name</label>
+      <input
+        class="form-control"
+        id="last_name"
+        name="last_name"
+        type="text"
+        required
+        maxlength="80"
+        value={values.last_name}
+      />
+    </div>
+    <div class="field">
+      <label for="display_name">Display name</label>
+      <input
+        class="form-control"
+        id="display_name"
+        name="display_name"
+        type="text"
+        maxlength="120"
+        placeholder="Optional preferred name"
+        value={values.display_name}
+      />
+    </div>
+    <div class="field">
+      <label for="slug">URL slug</label>
+      <input
+        class="form-control"
+        id="slug"
+        name="slug"
+        type="text"
+        maxlength="100"
+        pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        placeholder="Generated from the name if left blank"
+        value={values.slug}
+      />
+    </div>
+    <div class="field">
+      <label for="position">Position</label>
+      <select class="form-control" id="position" name="position">
+        {positions.map((position) => (
+          <option value={position.value} selected={values.position === position.value}>
+            {position.label}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="photo_url">Photo URL</label>
+      <input
+        class="form-control"
+        id="photo_url"
+        name="photo_url"
+        type="text"
+        maxlength="500"
+        placeholder="Leave blank for no photo"
+        value={values.photo_url}
+      />
+      <p class="hint">
+        Photos are off by default. Confirm consent before saving a photo URL, especially for youth
+        players.
+      </p>
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="checkbox-inline">
+      <input type="checkbox" name="photo_consent" checked={values.photo_consent} />
+      Photo consent confirmed by the player or guardian
+    </label>
+  </div>
+
+  <div class="field">
+    <label for="bio">Short bio</label>
+    <textarea class="form-control" id="bio" name="bio" rows="3">{values.bio}</textarea>
+  </div>
+
+  <div class="field">
+    <label class="checkbox-inline">
+      <input type="checkbox" name="is_active" checked={values.is_active} />
+      Active player
+    </label>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">
+      {submitLabel}
+    </button>
+    {cancelHref && (
+      <a class="btn btn-secondary" href={cancelHref}>
+        Cancel
+      </a>
+    )}
+  </div>
+</form>

@@ -39,7 +39,7 @@ Manual data entry is the product's core mechanism: every number starts with data
 
 ## Capabilities and Constraints
 
-- **Roadmap state:** Milestones 1–2 (scaffold, MIT license, README, checks/CI, and the D1 schema/migrations for all league entities) are complete. Milestones 3–7 (admin data entry, standings and stat aggregation with tests, public pages, sample/seed data, deployment and volunteer documentation) are planned. The current home page is a placeholder; `GET /api/health` checks the D1 binding.
+- **Roadmap state:** Milestones 1–3 (scaffold, MIT license, README, checks/CI, the D1 schema/migrations for all league entities, and the authenticated admin area for manual data entry) are complete. Milestones 4–7 (standings and stat aggregation with tests, public pages, sample/seed data, deployment and volunteer documentation) are planned. The current home page is a placeholder; `GET /api/health` checks the D1 binding.
 - **Scoring:** 3 points for a win, 1 for a draw, 0 for a loss.
 - **Tiebreakers:** configurable per season; default order is points → goal difference → goals scored → head-to-head points → head-to-head goal difference → wins.
 - **Player stats:** appearances, starts, minutes, goals, assists, yellow cards, red cards, clean sheets, and goals conceded (goalkeepers).

@@ -1,0 +1,248 @@
+---
+import { env } from "cloudflare:workers";
+import CompetitionForm from "../../../components/admin/CompetitionForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseCompetitionForm, type CompetitionFormValues } from "../../../lib/admin-forms";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
+
+const db = env.DB;
+const competitionId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (competitionId === null) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/competitions", { error: "Competition not found." }),
+    303,
+  );
+}
+
+interface CompetitionRow {
+  id: number;
+  season_id: number;
+  name: string;
+  slug: string;
+  kind: string;
+  description: string | null;
+  display_order: number;
+  season_name: string;
+}
+
+const competition = await dbFirst<CompetitionRow>(
+  db,
+  `SELECT c.id, c.season_id, c.name, c.slug, c.kind, c.description, c.display_order, s.name AS season_name
+   FROM competitions c
+   JOIN seasons s ON s.id = c.season_id
+   WHERE c.id = ?`,
+  competitionId,
+);
+
+if (!competition) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/competitions", { error: "Competition not found." }),
+    303,
+  );
+}
+
+const seasons = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+);
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams ORDER BY name",
+);
+const memberRows = await dbAll<{ team_id: number }>(
+  db,
+  "SELECT team_id FROM competition_teams WHERE competition_id = ?",
+  competitionId,
+);
+let selectedTeamIds = new Set(memberRows.map((row) => row.team_id));
+
+function valuesFromCompetition(row: CompetitionRow): CompetitionFormValues {
+  return {
+    season_id: String(row.season_id),
+    name: row.name,
+    slug: row.slug,
+    kind: row.kind,
+    description: row.description ?? "",
+    display_order: String(row.display_order),
+  };
+}
+
+let values: CompetitionFormValues = valuesFromCompetition(competition);
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = ["delete", "teams"].includes(String(form.get("_action")))
+    ? String(form.get("_action"))
+    : "save";
+
+  if (action === "delete") {
+    await db.prepare("DELETE FROM competitions WHERE id = ?").bind(competitionId).run();
+    return Astro.redirect(
+      adminRedirectUrl("/admin/competitions", { notice: "Competition deleted." }),
+      303,
+    );
+  }
+
+  if (action === "teams") {
+    const submitted = form
+      .getAll("team_ids")
+      .map((value) => parsePositiveInteger(String(value)))
+      .filter((value): value is number => value !== null);
+    const validTeamIds = new Set(teams.map((team) => team.id));
+    if (submitted.some((id) => !validTeamIds.has(id))) {
+      errors.push("One of the selected teams no longer exists.");
+    } else {
+      const uniqueIds = [...new Set(submitted)];
+      const statements = [
+        db.prepare("DELETE FROM competition_teams WHERE competition_id = ?").bind(competitionId),
+        ...uniqueIds.map((teamId) =>
+          db
+            .prepare("INSERT INTO competition_teams (competition_id, team_id) VALUES (?, ?)")
+            .bind(competitionId, teamId),
+        ),
+      ];
+      try {
+        await db.batch(statements);
+        selectedTeamIds = new Set(uniqueIds);
+        return Astro.redirect(
+          adminRedirectUrl(`/admin/competitions/${competitionId}`, {
+            notice: "Participating teams saved.",
+          }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to save competition teams", error);
+        errors.push("Could not save the participating teams. Please try again.");
+      }
+    }
+  }
+
+  if (action === "save") {
+    const parsed = parseCompetitionForm(form);
+    values = parsed.values;
+    errors = parsed.errors;
+    if (errors.length === 0) {
+      try {
+        await db
+          .prepare(
+            `UPDATE competitions
+             SET season_id = ?, name = ?, slug = ?, kind = ?, description = ?, display_order = ?,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?`,
+          )
+          .bind(
+            Number(values.season_id),
+            values.name,
+            values.slug,
+            values.kind,
+            values.description || null,
+            Number(values.display_order),
+            competitionId,
+          )
+          .run();
+        return Astro.redirect(
+          adminRedirectUrl(`/admin/competitions/${competitionId}`, {
+            notice: "Competition saved.",
+          }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to update competition", error);
+        errors.push(
+          isUniqueConstraintError(error)
+            ? "A competition with that name or slug already exists in this season."
+            : "Could not save the competition. Please try again.",
+        );
+      }
+    }
+  }
+
+  // Reload selected teams for re-render if an error came from the details form.
+  const refreshedMembers = await dbAll<{ team_id: number }>(
+    db,
+    "SELECT team_id FROM competition_teams WHERE competition_id = ?",
+    competitionId,
+  );
+  selectedTeamIds = new Set(refreshedMembers.map((row) => row.team_id));
+}
+---
+
+<AdminLayout title={`Edit ${competition.name}`} active="competitions">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Edit competition: {competition.name}</h1>
+      <p>Season: {competition.season_name}</p>
+    </div>
+    <a class="btn btn-secondary" href="/admin/competitions">
+      Back to competitions
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <CompetitionForm
+        values={values}
+        seasons={seasons}
+        errors={errors}
+        submitLabel="Save competition"
+      />
+    </section>
+
+    <section class="panel" aria-labelledby="teams-heading">
+      <h2 id="teams-heading">Participating teams</h2>
+      <p class="hint">
+        Tick the teams that play in this competition. Fixtures can only be scheduled between
+        participating teams.
+      </p>
+      {teams.length === 0 ? (
+        <p class="empty-state">
+          No teams exist yet. <a href="/admin/teams">Add teams</a> first.
+        </p>
+      ) : (
+        <form class="admin-form" method="post">
+          <input type="hidden" name="_action" value="teams" />
+          <div class="form-grid">
+            {teams.map((team) => (
+              <label class="checkbox-inline">
+                <input
+                  type="checkbox"
+                  name="team_ids"
+                  value={String(team.id)}
+                  checked={selectedTeamIds.has(team.id)}
+                />
+                {team.name}
+              </label>
+            ))}
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">
+              Save participating teams
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+
+    <section class="panel" aria-labelledby="delete-competition-heading">
+      <h2 id="delete-competition-heading">Delete competition</h2>
+      <p class="hint">
+        Deleting this competition removes its fixtures, results, and player match stats. This cannot
+        be undone.
+      </p>
+      <form
+        class="form-actions"
+        method="post"
+        onsubmit="return confirm('Delete this competition and all of its fixtures and results?')"
+      >
+        <input type="hidden" name="_action" value="delete" />
+        <button class="btn btn-danger" type="submit">
+          Delete competition
+        </button>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

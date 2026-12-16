@@ -1,0 +1,275 @@
+---
+import { env } from "cloudflare:workers";
+import MatchForm from "../../../components/admin/MatchForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseMatchForm, type MatchFormValues } from "../../../lib/admin-forms";
+import { dbAll, dbFirst } from "../../../lib/db";
+import {
+  normalizeLocalDateTime,
+  parsePositiveInteger,
+  toDateTimeInputValue,
+} from "../../../lib/validation";
+
+const db = env.DB;
+const matchId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (matchId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+interface MatchRow {
+  id: number;
+  competition_id: number;
+  matchweek: number | null;
+  home_team_id: number;
+  away_team_id: number;
+  venue_id: number | null;
+  kickoff_at: string;
+  status: string;
+  home_score: number | null;
+  away_score: number | null;
+  notes: string | null;
+  competition_name: string;
+  season_id: number;
+  season_name: string;
+  home_team_name: string;
+  away_team_name: string;
+}
+
+const match = await dbFirst<MatchRow>(
+  db,
+  `SELECT
+     m.id, m.competition_id, m.matchweek, m.home_team_id, m.away_team_id, m.venue_id,
+     m.kickoff_at, m.status, m.home_score, m.away_score, m.notes,
+     c.name AS competition_name, c.season_id, s.name AS season_name,
+     ht.name AS home_team_name, at.name AS away_team_name
+   FROM matches m
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   WHERE m.id = ?`,
+  matchId,
+);
+
+if (!match) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+const competitions = await dbAll<{ id: number; name: string; season_name: string }>(
+  db,
+  `SELECT c.id, c.name, s.name AS season_name
+   FROM competitions c
+   JOIN seasons s ON s.id = c.season_id
+   ORDER BY s.is_current DESC, s.start_date DESC, s.name, c.display_order, c.name`,
+);
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams ORDER BY name",
+);
+const venues = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM venues ORDER BY name",
+);
+const statsCountRow = await dbFirst<{ count: number }>(
+  db,
+  "SELECT COUNT(*) AS count FROM player_match_stats WHERE match_id = ?",
+  matchId,
+);
+const statsCount = statsCountRow?.count ?? 0;
+
+function valuesFromMatch(row: MatchRow): MatchFormValues {
+  return {
+    competition_id: String(row.competition_id),
+    matchweek: row.matchweek === null ? "" : String(row.matchweek),
+    home_team_id: String(row.home_team_id),
+    away_team_id: String(row.away_team_id),
+    venue_id: row.venue_id === null ? "" : String(row.venue_id),
+    kickoff_at: toDateTimeInputValue(row.kickoff_at),
+    status: row.status,
+    home_score: row.home_score === null ? "" : String(row.home_score),
+    away_score: row.away_score === null ? "" : String(row.away_score),
+    notes: row.notes ?? "",
+  };
+}
+
+let values: MatchFormValues = valuesFromMatch(match);
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+
+  if (form.get("_action") === "delete") {
+    await db.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
+    return Astro.redirect(adminRedirectUrl("/admin/matches", { notice: "Fixture deleted." }), 303);
+  }
+
+  const parsed = parseMatchForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    const competitionId = Number(values.competition_id);
+    const homeTeamId = Number(values.home_team_id);
+    const awayTeamId = Number(values.away_team_id);
+
+    if (
+      statsCount > 0 &&
+      (homeTeamId !== match.home_team_id || awayTeamId !== match.away_team_id)
+    ) {
+      errors.push(
+        "This match has recorded player stats. Remove the box score before changing the teams.",
+      );
+    }
+    if (statsCount > 0 && values.status !== "completed") {
+      errors.push(
+        "This match has recorded player stats. Remove the box score before changing its status from completed.",
+      );
+    }
+
+    const competition = await dbFirst<{ id: number }>(
+      db,
+      "SELECT id FROM competitions WHERE id = ?",
+      competitionId,
+    );
+    if (!competition) {
+      errors.push("The selected competition no longer exists.");
+    } else {
+      const members = await dbAll<{ team_id: number }>(
+        db,
+        "SELECT team_id FROM competition_teams WHERE competition_id = ? AND team_id IN (?, ?)",
+        competitionId,
+        homeTeamId,
+        awayTeamId,
+      );
+      const memberIds = new Set(members.map((row) => row.team_id));
+      if (!memberIds.has(homeTeamId)) {
+        errors.push("The home team is not entered in this competition.");
+      }
+      if (!memberIds.has(awayTeamId)) {
+        errors.push("The away team is not entered in this competition.");
+      }
+    }
+    if (values.venue_id) {
+      const venue = await dbFirst<{ id: number }>(
+        db,
+        "SELECT id FROM venues WHERE id = ?",
+        Number(values.venue_id),
+      );
+      if (!venue) {
+        errors.push("The selected venue no longer exists.");
+      }
+    }
+
+    if (errors.length === 0) {
+      try {
+        const completed = values.status === "completed";
+        await db
+          .prepare(
+            `UPDATE matches
+             SET competition_id = ?, matchweek = ?, home_team_id = ?, away_team_id = ?,
+                 venue_id = ?, kickoff_at = ?, status = ?, home_score = ?, away_score = ?,
+                 notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?`,
+          )
+          .bind(
+            competitionId,
+            values.matchweek ? Number(values.matchweek) : null,
+            homeTeamId,
+            awayTeamId,
+            values.venue_id ? Number(values.venue_id) : null,
+            normalizeLocalDateTime(values.kickoff_at),
+            values.status,
+            completed ? Number(values.home_score) : null,
+            completed ? Number(values.away_score) : null,
+            values.notes || null,
+            matchId,
+          )
+          .run();
+        return Astro.redirect(
+          adminRedirectUrl(`/admin/matches/${matchId}`, {
+            notice: completed ? "Result saved." : "Match saved.",
+          }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to update match", error);
+        errors.push("Could not save the match. Please check the values and try again.");
+      }
+    }
+  }
+}
+---
+
+<AdminLayout title={`Edit ${match.home_team_name} vs ${match.away_team_name}`} active="matches">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">
+        {match.home_team_name} vs {match.away_team_name}
+      </h1>
+      <p>
+        {match.season_name} — {match.competition_name}
+      </p>
+    </div>
+    <div class="form-actions">
+      {match.status === "completed" && (
+        <a class="btn btn-primary" href={`/admin/matches/${match.id}/stats`}>
+          {statsCount > 0 ? "Edit box score" : "Enter box score"}
+        </a>
+      )}
+      <a class="btn btn-secondary" href="/admin/matches">
+        Back to fixtures
+      </a>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <MatchForm
+        values={values}
+        competitions={competitions}
+        teams={teams}
+        venues={venues}
+        errors={errors}
+        submitLabel="Save match"
+      />
+    </section>
+
+    <section class="panel" aria-labelledby="match-stats-heading">
+      <h2 id="match-stats-heading">Player box score</h2>
+      {match.status === "completed" ? (
+        <p>
+          {statsCount > 0
+            ? `${statsCount} player stat row${statsCount === 1 ? "" : "s"} recorded for this match.`
+            : "No player stats recorded yet."}{" "}
+          <a href={`/admin/matches/${match.id}/stats`}>
+            {statsCount > 0 ? "Edit box score" : "Enter box score"}
+          </a>
+        </p>
+      ) : (
+        <p class="hint">
+          Set the match status to Completed and enter both final scores to unlock player box score
+          entry.
+        </p>
+      )}
+    </section>
+
+    <section class="panel" aria-labelledby="delete-match-heading">
+      <h2 id="delete-match-heading">Delete fixture</h2>
+      <p class="hint">
+        Deleting this fixture also removes its recorded player match stats. This cannot be undone.
+      </p>
+      <form
+        class="form-actions"
+        method="post"
+        onsubmit="return confirm('Delete this fixture and its recorded player stats?')"
+      >
+        <input type="hidden" name="_action" value="delete" />
+        <button class="btn btn-danger" type="submit">
+          Delete fixture
+        </button>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

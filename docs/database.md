@@ -41,8 +41,9 @@ for tests.
 - Primary keys are integer rowids (`INTEGER PRIMARY KEY AUTOINCREMENT`); public URLs use unique
   `slug` columns so URLs stay readable and club-agnostic.
 - Dates without a time use ISO-8601 calendar dates (`YYYY-MM-DD`); timestamps use ISO-8601 UTC
-  strings (`YYYY-MM-DDTHH:MM:SS.sssZ`). `kickoff_at` stores an ISO-8601 date-time (UTC or with an
-  offset).
+  strings (`YYYY-MM-DDTHH:MM:SS.sssZ`). `kickoff_at` stores the local wall-clock kickoff time
+  entered by an admin as ISO-8601 without an offset (`YYYY-MM-DDTHH:MM:SS`); fixture feeds will pair
+  it with the deployment's timezone in a later milestone.
 - Booleans are `INTEGER` 0/1 with `CHECK` constraints.
 - Foreign keys are declared with explicit delete behavior and enforced by D1.
 - `updated_at` columns default to the insert time; the application updates them on edits.
@@ -182,6 +183,31 @@ A derived view, not a stored table. It produces two rows per completed match (ho
 `goals_against = 0`. Because the view is derived, entering or editing a result — or changing a
 season's scoring values — updates team match stats and all downstream team aggregates automatically.
 Scheduled, postponed, and cancelled fixtures are excluded.
+
+### `admin_sessions`
+
+D1-backed admin sessions added in `0002_admin_auth.sql`. Only a SHA-256 hash of the session token is
+stored; the raw token lives in a signed, HttpOnly, SameSite=Lax cookie. Expired sessions are removed
+when new sessions are created or when an expired cookie is presented.
+
+| Column       | Notes                                                 |
+| ------------ | ----------------------------------------------------- |
+| `token_hash` | Primary key (SHA-256 of the session token, base64url) |
+| `created_at` | Session creation timestamp                            |
+| `expires_at` | Expiry timestamp (sessions last 14 days)              |
+
+### `admin_login_attempts`
+
+Tracks failed admin sign-in attempts per hashed client IP for rate limiting: after 5 failed attempts
+within 15 minutes, sign-in is paused for that client until the window passes. Older rows are pruned
+when new failures are recorded.
+
+| Column         | Notes                                              |
+| -------------- | -------------------------------------------------- |
+| `id`           | Primary key                                        |
+| `identifier`   | Hashed client identifier (`ip:<sha256 base64url>`) |
+| `succeeded`    | 0/1                                                |
+| `attempted_at` | Attempt timestamp                                  |
 
 ## Entity relationships
 

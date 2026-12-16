@@ -1,0 +1,84 @@
+---
+import { env } from "cloudflare:workers";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import {
+  clearLoginFailures,
+  createAdminSession,
+  getLoginIdentifier,
+  isLoginRateLimited,
+  MAX_FAILED_LOGINS,
+  LOGIN_WINDOW_MINUTES,
+  recordLoginFailure,
+  serializeSessionCookie,
+} from "../../lib/auth";
+import { verifyPassword } from "../../lib/security";
+
+let error: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const password = typeof form.get("password") === "string" ? String(form.get("password")) : "";
+  const db = env.DB;
+  const identifier = await getLoginIdentifier(Astro.request.headers);
+  const configured = Boolean(env.ADMIN_PASSWORD_HASH && env.SESSION_SECRET);
+
+  if (!configured) {
+    Astro.response.status = 500;
+    error =
+      "Admin sign-in is not configured yet. Add ADMIN_PASSWORD_HASH and SESSION_SECRET to .dev.vars (local) or Worker secrets (production).";
+  } else if (await isLoginRateLimited(db, identifier)) {
+    Astro.response.status = 429;
+    Astro.response.headers.set("Retry-After", String(LOGIN_WINDOW_MINUTES * 60));
+    error = `Too many failed sign-in attempts. Wait about ${LOGIN_WINDOW_MINUTES} minutes and try again.`;
+  } else if (!password) {
+    Astro.response.status = 400;
+    error = "Enter the admin password.";
+  } else if (!(await verifyPassword(password, env.ADMIN_PASSWORD_HASH))) {
+    await recordLoginFailure(db, identifier);
+    Astro.response.status = 401;
+    const remainingMessage = `Incorrect password. After ${MAX_FAILED_LOGINS} failed attempts, sign-in is paused for ${LOGIN_WINDOW_MINUTES} minutes.`;
+    error = remainingMessage;
+  } else {
+    await clearLoginFailures(db, identifier);
+    const { cookieValue } = await createAdminSession(db, env.SESSION_SECRET);
+    const headers = new Headers();
+    headers.set("Location", "/admin");
+    headers.set(
+      "Set-Cookie",
+      serializeSessionCookie(cookieValue, { secure: Astro.url.protocol === "https:" }),
+    );
+    return new Response(null, { status: 303, headers });
+  }
+}
+---
+
+<BaseLayout title="Admin sign in" description="Sign in to manage Lower League Manager data.">
+  <section class="auth-card" aria-labelledby="login-heading">
+    <h1 id="login-heading">Admin sign in</h1>
+    <p>Manage seasons, teams, players, fixtures, and results.</p>
+    {error && (
+      <p class="banner banner-error" role="alert">
+        {error}
+      </p>
+    )}
+    <form class="stack" method="post" action="/admin/login">
+      <div class="field">
+        <label for="password">Admin password</label>
+        <input
+          class="form-control"
+          id="password"
+          name="password"
+          type="password"
+          required
+          autocomplete="current-password"
+          autofocus
+        />
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">
+          Sign in
+        </button>
+      </div>
+    </form>
+  </section>
+</BaseLayout>

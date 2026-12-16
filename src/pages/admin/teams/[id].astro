@@ -1,0 +1,137 @@
+---
+import { env } from "cloudflare:workers";
+import TeamForm from "../../../components/admin/TeamForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseTeamForm, type TeamFormValues } from "../../../lib/admin-forms";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
+
+const db = env.DB;
+const teamId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (teamId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/teams", { error: "Team not found." }), 303);
+}
+
+interface TeamRow {
+  id: number;
+  name: string;
+  slug: string;
+  short_name: string | null;
+  home_venue_id: number | null;
+  notes: string | null;
+}
+
+const team = await dbFirst<TeamRow>(
+  db,
+  "SELECT id, name, slug, short_name, home_venue_id, notes FROM teams WHERE id = ?",
+  teamId,
+);
+
+if (!team) {
+  return Astro.redirect(adminRedirectUrl("/admin/teams", { error: "Team not found." }), 303);
+}
+
+const venues = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM venues ORDER BY name",
+);
+
+function valuesFromTeam(row: TeamRow): TeamFormValues {
+  return {
+    name: row.name,
+    slug: row.slug,
+    short_name: row.short_name ?? "",
+    home_venue_id: row.home_venue_id === null ? "" : String(row.home_venue_id),
+    notes: row.notes ?? "",
+  };
+}
+
+let values: TeamFormValues = valuesFromTeam(team);
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+
+  if (form.get("_action") === "delete") {
+    try {
+      await db.prepare("DELETE FROM teams WHERE id = ?").bind(teamId).run();
+      return Astro.redirect(adminRedirectUrl("/admin/teams", { notice: "Team deleted." }), 303);
+    } catch (error) {
+      console.error("Failed to delete team", error);
+      errors.push(
+        "This team cannot be deleted while it has fixtures or results. Remove those first.",
+      );
+    }
+  } else {
+    const parsed = parseTeamForm(form);
+    values = parsed.values;
+    errors = parsed.errors;
+
+    if (errors.length === 0) {
+      try {
+        await db
+          .prepare(
+            `UPDATE teams
+             SET name = ?, slug = ?, short_name = ?, home_venue_id = ?, notes = ?,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?`,
+          )
+          .bind(
+            values.name,
+            values.slug,
+            values.short_name || null,
+            values.home_venue_id ? Number(values.home_venue_id) : null,
+            values.notes || null,
+            teamId,
+          )
+          .run();
+        return Astro.redirect(
+          adminRedirectUrl(`/admin/teams/${teamId}`, { notice: "Team saved." }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to update team", error);
+        errors.push(
+          isUniqueConstraintError(error)
+            ? "A team with that name or slug already exists."
+            : "Could not save the team. Please try again.",
+        );
+      }
+    }
+  }
+}
+---
+
+<AdminLayout title={`Edit ${team.name}`} active="teams">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Edit team: {team.name}</h1>
+      <p>Update team details and default home venue.</p>
+    </div>
+    <a class="btn btn-secondary" href="/admin/teams">
+      Back to teams
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <TeamForm values={values} venues={venues} errors={errors} submitLabel="Save team" />
+    </section>
+
+    <section class="panel" aria-labelledby="delete-team-heading">
+      <h2 id="delete-team-heading">Delete team</h2>
+      <p class="hint">
+        A team with fixtures or results cannot be deleted. Otherwise this removes its squad entries
+        and competition memberships.
+      </p>
+      <form class="form-actions" method="post" onsubmit="return confirm('Delete this team?')">
+        <input type="hidden" name="_action" value="delete" />
+        <button class="btn btn-danger" type="submit">
+          Delete team
+        </button>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

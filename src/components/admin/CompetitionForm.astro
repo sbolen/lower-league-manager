@@ -1,0 +1,119 @@
+---
+import FormErrors from "./FormErrors.astro";
+
+interface CompetitionValues {
+  season_id: string;
+  name: string;
+  slug: string;
+  kind: string;
+  description: string;
+  display_order: string;
+}
+
+interface SeasonOption {
+  id: number;
+  name: string;
+}
+
+interface Props {
+  values: CompetitionValues;
+  seasons: SeasonOption[];
+  errors?: string[];
+  submitLabel: string;
+  cancelHref?: string;
+}
+
+const { values, seasons, errors = [], submitLabel, cancelHref } = Astro.props;
+---
+
+<form class="admin-form" method="post">
+  <FormErrors errors={errors} />
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="season_id">Season</label>
+      <select class="form-control" id="season_id" name="season_id" required>
+        <option value="">Choose a season</option>
+        {seasons.map((season) => (
+          <option value={String(season.id)} selected={values.season_id === String(season.id)}>
+            {season.name}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="kind">Type</label>
+      <select class="form-control" id="kind" name="kind">
+        <option value="league" selected={values.kind === "league"}>
+          League / division
+        </option>
+        <option value="cup" selected={values.kind === "cup"}>
+          Cup
+        </option>
+        <option value="friendly" selected={values.kind === "friendly"}>
+          Friendly
+        </option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="name">Competition name</label>
+      <input
+        class="form-control"
+        id="name"
+        name="name"
+        type="text"
+        required
+        maxlength="120"
+        placeholder="e.g. 4th Division"
+        value={values.name}
+      />
+    </div>
+    <div class="field">
+      <label for="slug">URL slug</label>
+      <input
+        class="form-control"
+        id="slug"
+        name="slug"
+        type="text"
+        maxlength="100"
+        pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        placeholder="Generated from the name if left blank"
+        value={values.slug}
+      />
+    </div>
+    <div class="field">
+      <label for="display_order">Display order</label>
+      <input
+        class="form-control"
+        id="display_order"
+        name="display_order"
+        type="number"
+        min="0"
+        step="1"
+        value={values.display_order}
+      />
+      <p class="hint">Lower numbers appear first within the season.</p>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">Description</label>
+    <textarea
+      class="form-control"
+      id="description"
+      name="description"
+      rows="3"
+    >{values.description}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">
+      {submitLabel}
+    </button>
+    {cancelHref && (
+      <a class="btn btn-secondary" href={cancelHref}>
+        Cancel
+      </a>
+    )}
+  </div>
+</form>

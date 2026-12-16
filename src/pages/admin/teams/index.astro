@@ -1,0 +1,124 @@
+---
+import { env } from "cloudflare:workers";
+import TeamForm from "../../../components/admin/TeamForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseTeamForm, type TeamFormValues } from "../../../lib/admin-forms";
+import { dbAll } from "../../../lib/db";
+import { isUniqueConstraintError } from "../../../lib/validation";
+
+const db = env.DB;
+const venues = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM venues ORDER BY name",
+);
+
+let errors: string[] = [];
+let values: TeamFormValues = {
+  name: "",
+  slug: "",
+  short_name: "",
+  home_venue_id: "",
+  notes: "",
+};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parseTeamForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      await db
+        .prepare(
+          `INSERT INTO teams (name, slug, short_name, home_venue_id, notes)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          values.name,
+          values.slug,
+          values.short_name || null,
+          values.home_venue_id ? Number(values.home_venue_id) : null,
+          values.notes || null,
+        )
+        .run();
+      return Astro.redirect(adminRedirectUrl("/admin/teams", { notice: "Team created." }), 303);
+    } catch (error) {
+      console.error("Failed to create team", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A team with that name or slug already exists."
+          : "Could not save the team. Please try again.",
+      );
+    }
+  }
+}
+
+const teams = await dbAll<{
+  id: number;
+  name: string;
+  short_name: string | null;
+  venue_name: string | null;
+}>(
+  db,
+  `SELECT t.id, t.name, t.short_name, v.name AS venue_name
+   FROM teams t
+   LEFT JOIN venues v ON v.id = t.home_venue_id
+   ORDER BY t.name`,
+);
+---
+
+<AdminLayout title="Teams" active="teams">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Teams</h1>
+      <p>Add your own teams and the opponents in each division.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <details class="panel" open={errors.length > 0 || teams.length === 0}>
+      <summary>Add a team</summary>
+      <TeamForm values={values} venues={venues} errors={errors} submitLabel="Create team" />
+    </details>
+
+    <section aria-labelledby="team-list-heading">
+      <h2 id="team-list-heading">All teams</h2>
+      {teams.length === 0 ? (
+        <p class="empty-state">No teams yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Team</th>
+                <th scope="col">Short name</th>
+                <th scope="col">Home venue</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {teams.map((team) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/teams/${team.id}`}>{team.name}</a>
+                  </td>
+                  <td>{team.short_name ?? "—"}</td>
+                  <td>{team.venue_name ?? "—"}</td>
+                  <td class="actions">
+                    <a class="btn btn-secondary btn-small" href={`/admin/teams/${team.id}`}>
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

@@ -1,0 +1,122 @@
+---
+import { env } from "cloudflare:workers";
+import VenueForm from "../../../components/admin/VenueForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseVenueForm, type VenueFormValues } from "../../../lib/admin-forms";
+import { dbAll } from "../../../lib/db";
+import { isUniqueConstraintError } from "../../../lib/validation";
+
+const db = env.DB;
+let errors: string[] = [];
+let values: VenueFormValues = {
+  name: "",
+  slug: "",
+  address_line1: "",
+  address_line2: "",
+  city: "",
+  region: "",
+  postal_code: "",
+  country: "",
+  notes: "",
+};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parseVenueForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      await db
+        .prepare(
+          `INSERT INTO venues
+             (name, slug, address_line1, address_line2, city, region, postal_code, country, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          values.name,
+          values.slug,
+          values.address_line1 || null,
+          values.address_line2 || null,
+          values.city || null,
+          values.region || null,
+          values.postal_code || null,
+          values.country || null,
+          values.notes || null,
+        )
+        .run();
+      return Astro.redirect(adminRedirectUrl("/admin/venues", { notice: "Venue created." }), 303);
+    } catch (error) {
+      console.error("Failed to create venue", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A venue with that name or slug already exists."
+          : "Could not save the venue. Please try again.",
+      );
+    }
+  }
+}
+
+const venues = await dbAll<{
+  id: number;
+  name: string;
+  city: string | null;
+  region: string | null;
+}>(db, "SELECT id, name, city, region FROM venues ORDER BY name");
+---
+
+<AdminLayout title="Venues" active="venues">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Venues</h1>
+      <p>Grounds used for home matches and neutral fixtures.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <details class="panel" open={errors.length > 0 || venues.length === 0}>
+      <summary>Add a venue</summary>
+      <VenueForm values={values} errors={errors} submitLabel="Create venue" />
+    </details>
+
+    <section aria-labelledby="venue-list-heading">
+      <h2 id="venue-list-heading">All venues</h2>
+      {venues.length === 0 ? (
+        <p class="empty-state">No venues yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Venue</th>
+                <th scope="col">City</th>
+                <th scope="col">State / region</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {venues.map((venue) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/venues/${venue.id}`}>{venue.name}</a>
+                  </td>
+                  <td>{venue.city ?? "—"}</td>
+                  <td>{venue.region ?? "—"}</td>
+                  <td class="actions">
+                    <a class="btn btn-secondary btn-small" href={`/admin/venues/${venue.id}`}>
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

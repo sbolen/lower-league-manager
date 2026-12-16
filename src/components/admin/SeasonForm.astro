@@ -1,0 +1,145 @@
+---
+import FormErrors from "./FormErrors.astro";
+import TiebreakerFields from "./TiebreakerFields.astro";
+
+interface SeasonValues {
+  name: string;
+  slug: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  points_win: string;
+  points_draw: string;
+  points_loss: string;
+  tiebreakers: string[];
+}
+
+interface Props {
+  values: SeasonValues;
+  errors?: string[];
+  submitLabel: string;
+  cancelHref?: string;
+}
+
+const { values, errors = [], submitLabel, cancelHref } = Astro.props;
+---
+
+<form class="admin-form" method="post">
+  <FormErrors errors={errors} />
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="name">Season name</label>
+      <input
+        class="form-control"
+        id="name"
+        name="name"
+        type="text"
+        required
+        maxlength="120"
+        placeholder="e.g. 2026 Fall"
+        value={values.name}
+      />
+    </div>
+    <div class="field">
+      <label for="slug">URL slug</label>
+      <input
+        class="form-control"
+        id="slug"
+        name="slug"
+        type="text"
+        maxlength="100"
+        pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        placeholder="Generated from the name if left blank"
+        value={values.slug}
+      />
+      <p class="hint">Lowercase letters, numbers, and hyphens only.</p>
+    </div>
+    <div class="field">
+      <label for="start_date">Start date</label>
+      <input
+        class="form-control"
+        id="start_date"
+        name="start_date"
+        type="date"
+        value={values.start_date}
+      />
+    </div>
+    <div class="field">
+      <label for="end_date">End date</label>
+      <input
+        class="form-control"
+        id="end_date"
+        name="end_date"
+        type="date"
+        value={values.end_date}
+      />
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="checkbox-inline">
+      <input type="checkbox" name="is_current" checked={values.is_current} />
+      Make this the current season
+    </label>
+    <p class="hint">Only one season can be current at a time.</p>
+  </div>
+
+  <fieldset class="fieldset">
+    <legend>Points</legend>
+    <div class="form-grid">
+      <div class="field">
+        <label for="points_win">Points for a win</label>
+        <input
+          class="form-control"
+          id="points_win"
+          name="points_win"
+          type="number"
+          min="0"
+          step="1"
+          required
+          value={values.points_win}
+        />
+      </div>
+      <div class="field">
+        <label for="points_draw">Points for a draw</label>
+        <input
+          class="form-control"
+          id="points_draw"
+          name="points_draw"
+          type="number"
+          min="0"
+          step="1"
+          required
+          value={values.points_draw}
+        />
+      </div>
+      <div class="field">
+        <label for="points_loss">Points for a loss</label>
+        <input
+          class="form-control"
+          id="points_loss"
+          name="points_loss"
+          type="number"
+          min="0"
+          step="1"
+          required
+          value={values.points_loss}
+        />
+      </div>
+    </div>
+  </fieldset>
+
+  <TiebreakerFields selected={values.tiebreakers} />
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">
+      {submitLabel}
+    </button>
+    {cancelHref && (
+      <a class="btn btn-secondary" href={cancelHref}>
+        Cancel
+      </a>
+    )}
+  </div>
+</form>

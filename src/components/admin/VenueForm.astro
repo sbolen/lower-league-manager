@@ -1,0 +1,140 @@
+---
+import FormErrors from "./FormErrors.astro";
+
+interface VenueValues {
+  name: string;
+  slug: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+  notes: string;
+}
+
+interface Props {
+  values: VenueValues;
+  errors?: string[];
+  submitLabel: string;
+  cancelHref?: string;
+}
+
+const { values, errors = [], submitLabel, cancelHref } = Astro.props;
+---
+
+<form class="admin-form" method="post">
+  <FormErrors errors={errors} />
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="name">Venue name</label>
+      <input
+        class="form-control"
+        id="name"
+        name="name"
+        type="text"
+        required
+        maxlength="120"
+        placeholder="e.g. Riverside Park"
+        value={values.name}
+      />
+    </div>
+    <div class="field">
+      <label for="slug">URL slug</label>
+      <input
+        class="form-control"
+        id="slug"
+        name="slug"
+        type="text"
+        maxlength="100"
+        pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        placeholder="Generated from the name if left blank"
+        value={values.slug}
+      />
+    </div>
+    <div class="field">
+      <label for="address_line1">Address line 1</label>
+      <input
+        class="form-control"
+        id="address_line1"
+        name="address_line1"
+        type="text"
+        maxlength="160"
+        value={values.address_line1}
+      />
+    </div>
+    <div class="field">
+      <label for="address_line2">Address line 2</label>
+      <input
+        class="form-control"
+        id="address_line2"
+        name="address_line2"
+        type="text"
+        maxlength="160"
+        value={values.address_line2}
+      />
+    </div>
+    <div class="field">
+      <label for="city">City</label>
+      <input
+        class="form-control"
+        id="city"
+        name="city"
+        type="text"
+        maxlength="100"
+        value={values.city}
+      />
+    </div>
+    <div class="field">
+      <label for="region">State / region</label>
+      <input
+        class="form-control"
+        id="region"
+        name="region"
+        type="text"
+        maxlength="100"
+        value={values.region}
+      />
+    </div>
+    <div class="field">
+      <label for="postal_code">Postal code</label>
+      <input
+        class="form-control"
+        id="postal_code"
+        name="postal_code"
+        type="text"
+        maxlength="30"
+        value={values.postal_code}
+      />
+    </div>
+    <div class="field">
+      <label for="country">Country</label>
+      <input
+        class="form-control"
+        id="country"
+        name="country"
+        type="text"
+        maxlength="80"
+        value={values.country}
+      />
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="notes">Notes</label>
+    <textarea class="form-control" id="notes" name="notes" rows="3">{values.notes}</textarea>
+    <p class="hint">Parking, entrance, or pitch details for volunteers.</p>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">
+      {submitLabel}
+    </button>
+    {cancelHref && (
+      <a class="btn btn-secondary" href={cancelHref}>
+        Cancel
+      </a>
+    )}
+  </div>
+</form>

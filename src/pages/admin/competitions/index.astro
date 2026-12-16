@@ -1,0 +1,167 @@
+---
+import { env } from "cloudflare:workers";
+import CompetitionForm from "../../../components/admin/CompetitionForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseCompetitionForm, type CompetitionFormValues } from "../../../lib/admin-forms";
+import { dbAll } from "../../../lib/db";
+import { isUniqueConstraintError } from "../../../lib/validation";
+
+const db = env.DB;
+
+const seasons = await dbAll<{ id: number; name: string; is_current: number }>(
+  db,
+  "SELECT id, name, is_current FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+);
+const defaultSeason = seasons.find((season) => season.is_current === 1) ?? seasons[0];
+
+let errors: string[] = [];
+let values: CompetitionFormValues = {
+  season_id: defaultSeason ? String(defaultSeason.id) : "",
+  name: "",
+  slug: "",
+  kind: "league",
+  description: "",
+  display_order: "0",
+};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parseCompetitionForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      await db
+        .prepare(
+          `INSERT INTO competitions (season_id, name, slug, kind, description, display_order)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          Number(values.season_id),
+          values.name,
+          values.slug,
+          values.kind,
+          values.description || null,
+          Number(values.display_order),
+        )
+        .run();
+      return Astro.redirect(
+        adminRedirectUrl("/admin/competitions", { notice: "Competition created." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to create competition", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A competition with that name or slug already exists in this season."
+          : "Could not save the competition. Please try again.",
+      );
+    }
+  }
+}
+
+const competitions = await dbAll<{
+  id: number;
+  name: string;
+  kind: string;
+  display_order: number;
+  season_name: string;
+  team_count: number;
+  match_count: number;
+}>(
+  db,
+  `SELECT
+     c.id,
+     c.name,
+     c.kind,
+     c.display_order,
+     s.name AS season_name,
+     (SELECT COUNT(*) FROM competition_teams ct WHERE ct.competition_id = c.id) AS team_count,
+     (SELECT COUNT(*) FROM matches m WHERE m.competition_id = c.id) AS match_count
+   FROM competitions c
+   JOIN seasons s ON s.id = c.season_id
+   ORDER BY s.start_date DESC, s.name, c.display_order, c.name`,
+);
+---
+
+<AdminLayout title="Competitions" active="competitions">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Competitions &amp; divisions</h1>
+      <p>Create league divisions, cups, or friendlies inside a season and choose their teams.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    {seasons.length === 0 ? (
+      <p class="empty-state">
+        Create a <a href="/admin/seasons">season</a> before adding competitions.
+      </p>
+    ) : (
+      <details class="panel" open={errors.length > 0 || competitions.length === 0}>
+        <summary>Add a competition</summary>
+        <CompetitionForm
+          values={values}
+          seasons={seasons}
+          errors={errors}
+          submitLabel="Create competition"
+        />
+      </details>
+    )}
+
+    <section aria-labelledby="competition-list-heading">
+      <h2 id="competition-list-heading">All competitions</h2>
+      {competitions.length === 0 ? (
+        <p class="empty-state">No competitions yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Season</th>
+                <th scope="col">Competition</th>
+                <th scope="col">Type</th>
+                <th scope="col" class="numeric">
+                  Order
+                </th>
+                <th scope="col" class="numeric">
+                  Teams
+                </th>
+                <th scope="col" class="numeric">
+                  Fixtures
+                </th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {competitions.map((competition) => (
+                <tr>
+                  <td>{competition.season_name}</td>
+                  <td>
+                    <a href={`/admin/competitions/${competition.id}`}>{competition.name}</a>
+                  </td>
+                  <td>{competition.kind}</td>
+                  <td class="numeric">{competition.display_order}</td>
+                  <td class="numeric">{competition.team_count}</td>
+                  <td class="numeric">{competition.match_count}</td>
+                  <td class="actions">
+                    <a
+                      class="btn btn-secondary btn-small"
+                      href={`/admin/competitions/${competition.id}`}
+                    >
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

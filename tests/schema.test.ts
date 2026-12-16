@@ -87,6 +87,8 @@ describe("database migrations", () => {
     const objects = listObjects(db);
 
     expect(objects.filter((o) => o.type === "table").map((o) => o.name)).toEqual([
+      "admin_login_attempts",
+      "admin_sessions",
       "competition_teams",
       "competitions",
       "matches",

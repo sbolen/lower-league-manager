@@ -1,0 +1,145 @@
+---
+import { env } from "cloudflare:workers";
+import PlayerForm from "../../../components/admin/PlayerForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parsePlayerForm, type PlayerFormValues } from "../../../lib/admin-forms";
+import { dbFirst } from "../../../lib/db";
+import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
+
+const db = env.DB;
+const playerId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (playerId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/players", { error: "Player not found." }), 303);
+}
+
+interface PlayerRow {
+  id: number;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  slug: string;
+  position: string | null;
+  photo_url: string | null;
+  photo_consent: number;
+  bio: string | null;
+  is_active: number;
+}
+
+const player = await dbFirst<PlayerRow>(
+  db,
+  `SELECT id, first_name, last_name, display_name, slug, position, photo_url, photo_consent, bio, is_active
+   FROM players WHERE id = ?`,
+  playerId,
+);
+
+if (!player) {
+  return Astro.redirect(adminRedirectUrl("/admin/players", { error: "Player not found." }), 303);
+}
+
+function valuesFromPlayer(row: PlayerRow): PlayerFormValues {
+  return {
+    first_name: row.first_name,
+    last_name: row.last_name,
+    display_name: row.display_name ?? "",
+    slug: row.slug,
+    position: row.position ?? "",
+    photo_url: row.photo_url ?? "",
+    photo_consent: row.photo_consent === 1,
+    bio: row.bio ?? "",
+    is_active: row.is_active === 1,
+  };
+}
+
+let values: PlayerFormValues = valuesFromPlayer(player);
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+
+  if (form.get("_action") === "delete") {
+    await db.prepare("DELETE FROM players WHERE id = ?").bind(playerId).run();
+    return Astro.redirect(adminRedirectUrl("/admin/players", { notice: "Player deleted." }), 303);
+  }
+
+  const parsed = parsePlayerForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      await db
+        .prepare(
+          `UPDATE players
+           SET first_name = ?, last_name = ?, display_name = ?, slug = ?, position = ?,
+               photo_url = ?, photo_consent = ?, bio = ?, is_active = ?,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?`,
+        )
+        .bind(
+          values.first_name,
+          values.last_name,
+          values.display_name || null,
+          values.slug,
+          values.position || null,
+          values.photo_url || null,
+          values.photo_consent ? 1 : 0,
+          values.bio || null,
+          values.is_active ? 1 : 0,
+          playerId,
+        )
+        .run();
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/players/${playerId}`, { notice: "Player saved." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to update player", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A player with that name or slug already exists."
+          : "Could not save the player. Please try again.",
+      );
+    }
+  }
+}
+---
+
+<AdminLayout title={`Edit ${player.first_name} ${player.last_name}`} active="players">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">
+        Edit player: {player.first_name} {player.last_name}
+      </h1>
+      <p>Photos are optional and only stored when consent is confirmed.</p>
+    </div>
+    <a class="btn btn-secondary" href="/admin/players">
+      Back to players
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <PlayerForm values={values} errors={errors} submitLabel="Save player" />
+    </section>
+
+    <section class="panel" aria-labelledby="delete-player-heading">
+      <h2 id="delete-player-heading">Delete player</h2>
+      <p class="hint">
+        Deleting a player removes their squad entries and recorded match stats. This cannot be
+        undone.
+      </p>
+      <form
+        class="form-actions"
+        method="post"
+        onsubmit="return confirm('Delete this player and their recorded stats?')"
+      >
+        <input type="hidden" name="_action" value="delete" />
+        <button class="btn btn-danger" type="submit">
+          Delete player
+        </button>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

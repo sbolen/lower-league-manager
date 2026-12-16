@@ -19,6 +19,11 @@ export default defineConfig(({ mode }) => ({
             // database automatically if it does not exist yet.
             { name: "lower-league-manager-db" },
       ),
+      // Set locally in .dev.vars (see .dev.vars.example) and as Worker
+      // secrets in production. Generate the password hash with
+      // `node scripts/hash-admin-password.mjs "<password>"`.
+      ADMIN_PASSWORD_HASH: bindings.secret(),
+      SESSION_SECRET: bindings.secret(),
     },
     observability: {
       enabled: true,

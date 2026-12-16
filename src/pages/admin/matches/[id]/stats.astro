@@ -1,0 +1,527 @@
+---
+import { env } from "cloudflare:workers";
+import FormErrors from "../../../../components/admin/FormErrors.astro";
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../../lib/admin";
+import { dbAll, dbFirst } from "../../../../lib/db";
+import {
+  checkboxValue,
+  formatKickoff,
+  parseNonNegativeInteger,
+  parsePositiveInteger,
+} from "../../../../lib/validation";
+
+const db = env.DB;
+const matchId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (matchId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+interface MatchRow {
+  id: number;
+  status: string;
+  home_team_id: number;
+  away_team_id: number;
+  home_team_name: string;
+  away_team_name: string;
+  kickoff_at: string;
+  competition_name: string;
+  season_id: number;
+  season_name: string;
+}
+
+const match = await dbFirst<MatchRow>(
+  db,
+  `SELECT
+     m.id, m.status, m.home_team_id, m.away_team_id,
+     ht.name AS home_team_name, at.name AS away_team_name, m.kickoff_at,
+     c.name AS competition_name, c.season_id, s.name AS season_name
+   FROM matches m
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   WHERE m.id = ?`,
+  matchId,
+);
+
+if (!match) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+const isCompleted = match.status === "completed";
+
+interface SquadMemberRow {
+  player_id: number;
+  team_id: number;
+  shirt_number: number | null;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  position: string | null;
+}
+
+interface StatRow {
+  player_id: number;
+  team_id: number;
+  started: number;
+  minutes_played: number;
+  goals: number;
+  assists: number;
+  yellow_cards: number;
+  red_cards: number;
+  clean_sheet: number;
+  goals_conceded: number;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  position: string | null;
+}
+
+interface DisplayPlayer {
+  player_id: number;
+  team_id: number;
+  shirt_number: number | null;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  position: string | null;
+  stat: StatRow | null;
+}
+
+const squadMembers = isCompleted
+  ? await dbAll<SquadMemberRow>(
+      db,
+      `SELECT sm.player_id, sm.team_id, sm.shirt_number, p.first_name, p.last_name, p.display_name, p.position
+       FROM squad_members sm
+       JOIN players p ON p.id = sm.player_id
+       WHERE sm.season_id = ? AND sm.team_id IN (?, ?)
+       ORDER BY sm.shirt_number IS NULL, sm.shirt_number, p.last_name, p.first_name`,
+      match.season_id,
+      match.home_team_id,
+      match.away_team_id,
+    )
+  : [];
+
+const existingStats = isCompleted
+  ? await dbAll<StatRow>(
+      db,
+      `SELECT pms.player_id, pms.team_id, pms.started, pms.minutes_played, pms.goals, pms.assists,
+              pms.yellow_cards, pms.red_cards, pms.clean_sheet, pms.goals_conceded,
+              p.first_name, p.last_name, p.display_name, p.position
+       FROM player_match_stats pms
+       JOIN players p ON p.id = pms.player_id
+       WHERE pms.match_id = ?`,
+      matchId,
+    )
+  : [];
+
+const statByPlayer = new Map(existingStats.map((stat) => [stat.player_id, stat]));
+const seenPlayers = new Set<number>();
+
+function buildSide(teamId: number, teamName: string, label: string) {
+  const entries = new Map<number, DisplayPlayer>();
+  for (const member of squadMembers) {
+    if (member.team_id !== teamId) {
+      continue;
+    }
+    const stat = statByPlayer.get(member.player_id) ?? null;
+    if (stat && stat.team_id !== teamId) {
+      continue;
+    }
+    if (seenPlayers.has(member.player_id)) {
+      continue;
+    }
+    seenPlayers.add(member.player_id);
+    entries.set(member.player_id, { ...member, stat });
+  }
+  for (const stat of existingStats) {
+    if (stat.team_id !== teamId || entries.has(stat.player_id) || seenPlayers.has(stat.player_id)) {
+      continue;
+    }
+    seenPlayers.add(stat.player_id);
+    entries.set(stat.player_id, {
+      player_id: stat.player_id,
+      team_id: teamId,
+      shirt_number: null,
+      first_name: stat.first_name,
+      last_name: stat.last_name,
+      display_name: stat.display_name,
+      position: stat.position,
+      stat,
+    });
+  }
+  return { teamId, teamName, label, players: [...entries.values()] };
+}
+
+const sides = [
+  buildSide(match.home_team_id, match.home_team_name, "Home"),
+  buildSide(match.away_team_id, match.away_team_name, "Away"),
+];
+const totalPlayers = sides.reduce((sum, side) => sum + side.players.length, 0);
+
+function displayName(player: DisplayPlayer | StatRow): string {
+  return player.display_name || `${player.first_name} ${player.last_name}`;
+}
+
+const numericFields = [
+  { formKey: "minutes", column: "minutes_played", label: "Minutes played" },
+  { formKey: "goals", column: "goals", label: "Goals" },
+  { formKey: "assists", column: "assists", label: "Assists" },
+  { formKey: "yellow", column: "yellow_cards", label: "Yellow cards" },
+  { formKey: "red", column: "red_cards", label: "Red cards" },
+  { formKey: "conceded", column: "goals_conceded", label: "Goals conceded" },
+] as const;
+
+let errors: string[] = [];
+let submittedForm: FormData | null = null;
+
+if (Astro.request.method === "POST") {
+  if (!isCompleted) {
+    return Astro.redirect(
+      adminRedirectUrl(`/admin/matches/${matchId}`, {
+        error: "Enter the final score and mark the match completed before recording a box score.",
+      }),
+      303,
+    );
+  }
+
+  const form = await Astro.request.formData();
+  submittedForm = form;
+  const statements: D1PreparedStatement[] = [];
+
+  for (const side of sides) {
+    for (const player of side.players) {
+      const prefix = `p_${player.player_id}_`;
+      const playerName = displayName(player);
+      const started = checkboxValue(form.get(`${prefix}started`)) ? 1 : 0;
+      const cleanSheet = checkboxValue(form.get(`${prefix}clean_sheet`)) ? 1 : 0;
+      const numeric: Record<string, number> = {};
+
+      for (const field of numericFields) {
+        const raw = String(form.get(`${prefix}${field.formKey}`) ?? "").trim();
+        if (raw === "") {
+          numeric[field.column] = 0;
+          continue;
+        }
+        const parsed = parseNonNegativeInteger(raw);
+        if (parsed === null) {
+          errors.push(`${playerName}: ${field.label} must be a whole number of 0 or more.`);
+          numeric[field.column] = 0;
+          continue;
+        }
+        if (field.column === "minutes_played" && parsed > 150) {
+          errors.push(`${playerName}: Minutes played must be 150 or fewer.`);
+        }
+        numeric[field.column] = parsed;
+      }
+
+      const minutes = numeric.minutes_played ?? 0;
+      const goals = numeric.goals ?? 0;
+      const assists = numeric.assists ?? 0;
+      const yellowCards = numeric.yellow_cards ?? 0;
+      const redCards = numeric.red_cards ?? 0;
+      const goalsConceded = numeric.goals_conceded ?? 0;
+      const hasStats =
+        started === 1 ||
+        cleanSheet === 1 ||
+        minutes > 0 ||
+        goals > 0 ||
+        assists > 0 ||
+        yellowCards > 0 ||
+        redCards > 0 ||
+        goalsConceded > 0;
+
+      if (hasStats) {
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO player_match_stats
+                 (match_id, player_id, team_id, started, minutes_played, goals, assists,
+                  yellow_cards, red_cards, clean_sheet, goals_conceded)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(match_id, player_id) DO UPDATE SET
+                 team_id = excluded.team_id,
+                 started = excluded.started,
+                 minutes_played = excluded.minutes_played,
+                 goals = excluded.goals,
+                 assists = excluded.assists,
+                 yellow_cards = excluded.yellow_cards,
+                 red_cards = excluded.red_cards,
+                 clean_sheet = excluded.clean_sheet,
+                 goals_conceded = excluded.goals_conceded,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+            )
+            .bind(
+              matchId,
+              player.player_id,
+              side.teamId,
+              started,
+              minutes,
+              goals,
+              assists,
+              yellowCards,
+              redCards,
+              cleanSheet,
+              goalsConceded,
+            ),
+        );
+      } else if (player.stat) {
+        statements.push(
+          db
+            .prepare("DELETE FROM player_match_stats WHERE match_id = ? AND player_id = ?")
+            .bind(matchId, player.player_id),
+        );
+      }
+    }
+  }
+
+  if (errors.length === 0) {
+    try {
+      if (statements.length > 0) {
+        await db.batch(statements);
+      }
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/matches/${matchId}/stats`, { notice: "Box score saved." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to save box score", error);
+      errors.push("Could not save the box score. Please check the values and try again.");
+    }
+  }
+}
+
+function numericValue(player: DisplayPlayer, formKey: string, column: string): string {
+  if (submittedForm) {
+    return String(submittedForm.get(`p_${player.player_id}_${formKey}`) ?? "").trim();
+  }
+  if (!player.stat) {
+    return "";
+  }
+  const value = (player.stat as unknown as Record<string, number>)[column];
+  return value === undefined ? "" : String(value);
+}
+
+function checkboxChecked(player: DisplayPlayer, formKey: string, checked: boolean): boolean {
+  if (submittedForm) {
+    return checkboxValue(submittedForm.get(`p_${player.player_id}_${formKey}`));
+  }
+  return checked;
+}
+---
+
+<AdminLayout
+  title={`Box score: ${match.home_team_name} vs ${match.away_team_name}`}
+  active="matches"
+>
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">
+        Box score: {match.home_team_name} vs {match.away_team_name}
+      </h1>
+      <p>
+        {match.season_name} — {match.competition_name} · {formatKickoff(match.kickoff_at)}
+      </p>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-secondary" href={`/admin/matches/${match.id}`}>
+        Back to match
+      </a>
+    </div>
+  </div>
+
+  {!isCompleted ? (
+    <p class="empty-state">
+      This match is not marked completed yet.{" "}
+      <a href={`/admin/matches/${match.id}`}>Enter the final score</a> first, then record the box
+      score.
+    </p>
+  ) : totalPlayers === 0 ? (
+    <p class="empty-state">
+      No players are assigned to either team's roster for this season.{" "}
+      <a href={`/admin/rosters?season=${match.season_id}&team=${match.home_team_id}`}>
+        Manage the home roster
+      </a>{" "}
+      or{" "}
+      <a href={`/admin/rosters?season=${match.season_id}&team=${match.away_team_id}`}>
+        manage the away roster
+      </a>
+      .
+    </p>
+  ) : (
+    <form class="admin-form" method="post">
+      <FormErrors errors={errors} />
+      <p class="hint">
+        Leave a player's row blank if they did not appear. Use started, minutes, goals, assists,
+        cards, and goalkeeper clean sheet / goals conceded. Saving replaces the recorded rows for
+        the players shown here.
+      </p>
+
+      {sides.map((side) => (
+        <fieldset class="fieldset">
+          <legend>
+            {side.label}: {side.teamName}
+          </legend>
+          {side.players.length === 0 ? (
+            <p class="empty-state">
+              No players on this team's season roster.{" "}
+              <a href={`/admin/rosters?season=${match.season_id}&team=${side.teamId}`}>
+                Manage roster
+              </a>
+              .
+            </p>
+          ) : (
+            <div class="table-wrap">
+              <table class="data-table box-score-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Player</th>
+                    <th scope="col" class="checkbox-cell">
+                      Started
+                    </th>
+                    <th scope="col" class="numeric">
+                      Min
+                    </th>
+                    <th scope="col" class="numeric">
+                      G
+                    </th>
+                    <th scope="col" class="numeric">
+                      A
+                    </th>
+                    <th scope="col" class="numeric">
+                      YC
+                    </th>
+                    <th scope="col" class="numeric">
+                      RC
+                    </th>
+                    <th scope="col" class="checkbox-cell">
+                      CS
+                    </th>
+                    <th scope="col" class="numeric">
+                      GA
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {side.players.map((player) => {
+                    const name = displayName(player);
+                    const prefix = `p_${player.player_id}_`;
+                    return (
+                      <tr>
+                        <td>
+                          {player.shirt_number !== null && (
+                            <span class="hint">{player.shirt_number} · </span>
+                          )}
+                          {name}
+                          {player.position && <span class="hint"> ({player.position})</span>}
+                        </td>
+                        <td class="checkbox-cell">
+                          <input
+                            type="checkbox"
+                            name={`${prefix}started`}
+                            aria-label={`${name} started`}
+                            checked={checkboxChecked(player, "started", player.stat?.started === 1)}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            max="150"
+                            step="1"
+                            name={`${prefix}minutes`}
+                            aria-label={`${name} minutes played`}
+                            value={numericValue(player, "minutes", "minutes_played")}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            name={`${prefix}goals`}
+                            aria-label={`${name} goals`}
+                            value={numericValue(player, "goals", "goals")}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            name={`${prefix}assists`}
+                            aria-label={`${name} assists`}
+                            value={numericValue(player, "assists", "assists")}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            name={`${prefix}yellow`}
+                            aria-label={`${name} yellow cards`}
+                            value={numericValue(player, "yellow", "yellow_cards")}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            name={`${prefix}red`}
+                            aria-label={`${name} red cards`}
+                            value={numericValue(player, "red", "red_cards")}
+                          />
+                        </td>
+                        <td class="checkbox-cell">
+                          <input
+                            type="checkbox"
+                            name={`${prefix}clean_sheet`}
+                            aria-label={`${name} clean sheet`}
+                            checked={checkboxChecked(
+                              player,
+                              "clean_sheet",
+                              player.stat?.clean_sheet === 1,
+                            )}
+                          />
+                        </td>
+                        <td class="numeric">
+                          <input
+                            class="form-control compact-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            name={`${prefix}conceded`}
+                            aria-label={`${name} goals conceded`}
+                            value={numericValue(player, "conceded", "goals_conceded")}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </fieldset>
+      ))}
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">
+          Save box score
+        </button>
+        <a class="btn btn-secondary" href={`/admin/matches/${match.id}`}>
+          Cancel
+        </a>
+      </div>
+    </form>
+  )}
+</AdminLayout>

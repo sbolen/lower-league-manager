@@ -1,0 +1,197 @@
+---
+import FormErrors from "./FormErrors.astro";
+
+interface MatchValues {
+  competition_id: string;
+  matchweek: string;
+  home_team_id: string;
+  away_team_id: string;
+  venue_id: string;
+  kickoff_at: string;
+  status: string;
+  home_score: string;
+  away_score: string;
+  notes: string;
+}
+
+interface Option {
+  id: number;
+  name: string;
+}
+
+interface CompetitionOption {
+  id: number;
+  name: string;
+  season_name: string;
+}
+
+interface Props {
+  values: MatchValues;
+  competitions: CompetitionOption[];
+  teams: Option[];
+  venues: Option[];
+  errors?: string[];
+  submitLabel: string;
+  cancelHref?: string;
+  showResultFields?: boolean;
+}
+
+const {
+  values,
+  competitions,
+  teams,
+  venues,
+  errors = [],
+  submitLabel,
+  cancelHref,
+  showResultFields = true,
+} = Astro.props;
+const statuses = [
+  { value: "scheduled", label: "Scheduled" },
+  { value: "completed", label: "Completed" },
+  { value: "postponed", label: "Postponed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+---
+
+<form class="admin-form" method="post">
+  <FormErrors errors={errors} />
+
+  <div class="form-grid">
+    <div class="field">
+      <label for="competition_id">Competition</label>
+      <select class="form-control" id="competition_id" name="competition_id" required>
+        <option value="">Choose a competition</option>
+        {competitions.map((competition) => (
+          <option
+            value={String(competition.id)}
+            selected={values.competition_id === String(competition.id)}
+          >
+            {competition.season_name} — {competition.name}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="kickoff_at">Kickoff</label>
+      <input
+        class="form-control"
+        id="kickoff_at"
+        name="kickoff_at"
+        type="datetime-local"
+        required
+        value={values.kickoff_at}
+      />
+      <p class="hint">Enter the local kickoff time at the venue.</p>
+    </div>
+    <div class="field">
+      <label for="home_team_id">Home team</label>
+      <select class="form-control" id="home_team_id" name="home_team_id" required>
+        <option value="">Choose a team</option>
+        {teams.map((team) => (
+          <option value={String(team.id)} selected={values.home_team_id === String(team.id)}>
+            {team.name}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="away_team_id">Away team</label>
+      <select class="form-control" id="away_team_id" name="away_team_id" required>
+        <option value="">Choose a team</option>
+        {teams.map((team) => (
+          <option value={String(team.id)} selected={values.away_team_id === String(team.id)}>
+            {team.name}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="venue_id">Venue</label>
+      <select class="form-control" id="venue_id" name="venue_id">
+        <option value="">Use home team's default venue</option>
+        {venues.map((venue) => (
+          <option value={String(venue.id)} selected={values.venue_id === String(venue.id)}>
+            {venue.name}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div class="field">
+      <label for="matchweek">Matchweek</label>
+      <input
+        class="form-control"
+        id="matchweek"
+        name="matchweek"
+        type="number"
+        min="1"
+        step="1"
+        value={values.matchweek}
+      />
+      <p class="hint">Optional; useful for league fixtures.</p>
+    </div>
+  </div>
+
+  {!showResultFields && <input type="hidden" name="status" value="scheduled" />}
+
+  {showResultFields && (
+    <fieldset class="fieldset">
+      <legend>Result</legend>
+      <div class="form-grid">
+        <div class="field">
+          <label for="status">Status</label>
+          <select class="form-control" id="status" name="status">
+            {statuses.map((status) => (
+              <option value={status.value} selected={values.status === status.value}>
+                {status.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div class="field">
+          <label for="home_score">Home score</label>
+          <input
+            class="form-control"
+            id="home_score"
+            name="home_score"
+            type="number"
+            min="0"
+            step="1"
+            value={values.home_score}
+          />
+        </div>
+        <div class="field">
+          <label for="away_score">Away score</label>
+          <input
+            class="form-control"
+            id="away_score"
+            name="away_score"
+            type="number"
+            min="0"
+            step="1"
+            value={values.away_score}
+          />
+        </div>
+      </div>
+      <p class="hint">
+        Both scores are required when the match is completed and cleared for any other status.
+      </p>
+    </fieldset>
+  )}
+
+  <div class="field">
+    <label for="notes">Notes</label>
+    <textarea class="form-control" id="notes" name="notes" rows="3">{values.notes}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">
+      {submitLabel}
+    </button>
+    {cancelHref && (
+      <a class="btn btn-secondary" href={cancelHref}>
+        Cancel
+      </a>
+    )}
+  </div>
+</form>

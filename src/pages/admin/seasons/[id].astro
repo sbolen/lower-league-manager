@@ -1,0 +1,156 @@
+---
+import { env } from "cloudflare:workers";
+import SeasonForm from "../../../components/admin/SeasonForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseSeasonForm, type SeasonFormValues } from "../../../lib/admin-forms";
+import { dbFirst } from "../../../lib/db";
+import {
+  isUniqueConstraintError,
+  parsePositiveInteger,
+  parseTiebreakersJson,
+} from "../../../lib/validation";
+
+const db = env.DB;
+const seasonId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (seasonId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/seasons", { error: "Season not found." }), 303);
+}
+
+interface SeasonRow {
+  id: number;
+  name: string;
+  slug: string;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: number;
+  points_win: number;
+  points_draw: number;
+  points_loss: number;
+  tiebreakers: string;
+}
+
+const season = await dbFirst<SeasonRow>(
+  db,
+  `SELECT id, name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers
+   FROM seasons WHERE id = ?`,
+  seasonId,
+);
+
+if (!season) {
+  return Astro.redirect(adminRedirectUrl("/admin/seasons", { error: "Season not found." }), 303);
+}
+
+function valuesFromSeason(row: SeasonRow): SeasonFormValues {
+  return {
+    name: row.name,
+    slug: row.slug,
+    start_date: row.start_date ?? "",
+    end_date: row.end_date ?? "",
+    is_current: row.is_current === 1,
+    points_win: String(row.points_win),
+    points_draw: String(row.points_draw),
+    points_loss: String(row.points_loss),
+    tiebreakers: parseTiebreakersJson(row.tiebreakers),
+  };
+}
+
+let values: SeasonFormValues = valuesFromSeason(season);
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = form.get("_action") === "delete" ? "delete" : "save";
+
+  if (action === "delete") {
+    await db.prepare("DELETE FROM seasons WHERE id = ?").bind(seasonId).run();
+    return Astro.redirect(adminRedirectUrl("/admin/seasons", { notice: "Season deleted." }), 303);
+  }
+
+  const parsed = parseSeasonForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      const update = db
+        .prepare(
+          `UPDATE seasons
+           SET name = ?, slug = ?, start_date = ?, end_date = ?, is_current = ?,
+               points_win = ?, points_draw = ?, points_loss = ?, tiebreakers = ?,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?`,
+        )
+        .bind(
+          values.name,
+          values.slug,
+          values.start_date || null,
+          values.end_date || null,
+          values.is_current ? 1 : 0,
+          Number(values.points_win),
+          Number(values.points_draw),
+          Number(values.points_loss),
+          JSON.stringify(values.tiebreakers),
+          seasonId,
+        );
+      const statements = values.is_current
+        ? [
+            db
+              .prepare("UPDATE seasons SET is_current = 0 WHERE is_current = 1 AND id <> ?")
+              .bind(seasonId),
+            update,
+          ]
+        : [update];
+      await db.batch(statements);
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/seasons/${seasonId}`, { notice: "Season saved." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to update season", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A season with that name or slug already exists."
+          : "Could not save the season. Please try again.",
+      );
+    }
+  }
+}
+---
+
+<AdminLayout title={`Edit ${season.name}`} active="seasons">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Edit season: {season.name}</h1>
+      <p>Update dates, scoring, current-season status, and tiebreaker order.</p>
+    </div>
+    <a class="btn btn-secondary" href="/admin/seasons">
+      Back to seasons
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <SeasonForm values={values} errors={errors} submitLabel="Save season" />
+    </section>
+
+    <section class="panel" aria-labelledby="delete-season-heading">
+      <h2 id="delete-season-heading">Delete season</h2>
+      <p class="hint">
+        Deleting this season also removes its competitions, matches, player match stats, and squad
+        entries. This cannot be undone.
+      </p>
+      <form
+        class="form-actions"
+        method="post"
+        onsubmit="return confirm('Delete this season and all of its competitions and matches?')"
+      >
+        <input type="hidden" name="_action" value="delete" />
+        <button class="btn btn-danger" type="submit">
+          Delete season
+        </button>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

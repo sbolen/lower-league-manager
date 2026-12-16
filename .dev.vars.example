@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+#
+# Generate values with:
+#   node scripts/hash-admin-password.mjs "your-admin-password"
+#
+# For production, set these as Worker secrets instead (ADMIN_PASSWORD_HASH
+# and SESSION_SECRET) using your deployment workflow.
+ADMIN_PASSWORD_HASH=""
+SESSION_SECRET=""

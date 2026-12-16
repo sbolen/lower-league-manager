@@ -1,0 +1,323 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { parseNonNegativeInteger, parsePositiveInteger } from "../../../lib/validation";
+
+const db = env.DB;
+
+const seasons = await dbAll<{ id: number; name: string; is_current: number }>(
+  db,
+  "SELECT id, name, is_current FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+);
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams ORDER BY name",
+);
+
+function resolveSeasonId(raw: string | null): number | null {
+  const parsed = parsePositiveInteger(raw ?? "");
+  if (parsed !== null && seasons.some((season) => season.id === parsed)) {
+    return parsed;
+  }
+  return (seasons.find((season) => season.is_current === 1) ?? seasons[0])?.id ?? null;
+}
+
+function resolveTeamId(raw: string | null): number | null {
+  const parsed = parsePositiveInteger(raw ?? "");
+  if (parsed !== null && teams.some((team) => team.id === parsed)) {
+    return parsed;
+  }
+  return null;
+}
+
+let selectedSeasonId = resolveSeasonId(Astro.url.searchParams.get("season"));
+let selectedTeamId = resolveTeamId(Astro.url.searchParams.get("team"));
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = form.get("_action") === "remove" ? "remove" : "add";
+  const seasonId = parsePositiveInteger(String(form.get("season_id") ?? ""));
+  const teamId = parsePositiveInteger(String(form.get("team_id") ?? ""));
+  const playerId = parsePositiveInteger(String(form.get("player_id") ?? ""));
+
+  if (seasonId === null || teamId === null || playerId === null) {
+    return Astro.redirect(
+      adminRedirectUrl("/admin/rosters", { error: "Choose a season, team, and player." }),
+      303,
+    );
+  }
+
+  const rosterUrl = `/admin/rosters?season=${seasonId}&team=${teamId}`;
+
+  if (action === "remove") {
+    await db
+      .prepare("DELETE FROM squad_members WHERE season_id = ? AND team_id = ? AND player_id = ?")
+      .bind(seasonId, teamId, playerId)
+      .run();
+    return Astro.redirect(
+      adminRedirectUrl(rosterUrl, { notice: "Player removed from roster." }),
+      303,
+    );
+  }
+
+  const rawShirt = String(form.get("shirt_number") ?? "").trim();
+  let shirtNumber: number | null = null;
+  if (rawShirt) {
+    const parsedShirt = parseNonNegativeInteger(rawShirt);
+    if (parsedShirt === null || parsedShirt < 1 || parsedShirt > 99) {
+      return Astro.redirect(
+        adminRedirectUrl(rosterUrl, {
+          error: "Shirt number must be a whole number between 1 and 99, or left blank.",
+        }),
+        303,
+      );
+    }
+    shirtNumber = parsedShirt;
+  }
+
+  const existingPlayer = await dbFirst<{ player_id: number }>(
+    db,
+    "SELECT player_id FROM squad_members WHERE season_id = ? AND team_id = ? AND player_id = ?",
+    seasonId,
+    teamId,
+    playerId,
+  );
+  if (existingPlayer) {
+    return Astro.redirect(
+      adminRedirectUrl(rosterUrl, { error: "That player is already on this roster." }),
+      303,
+    );
+  }
+  if (shirtNumber !== null) {
+    const existingNumber = await dbFirst<{ player_id: number }>(
+      db,
+      `SELECT player_id FROM squad_members
+       WHERE season_id = ? AND team_id = ? AND shirt_number = ?`,
+      seasonId,
+      teamId,
+      shirtNumber,
+    );
+    if (existingNumber) {
+      return Astro.redirect(
+        adminRedirectUrl(rosterUrl, {
+          error: "That shirt number is already used on this team for this season.",
+        }),
+        303,
+      );
+    }
+  }
+
+  try {
+    await db
+      .prepare(
+        `INSERT INTO squad_members (season_id, team_id, player_id, shirt_number)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .bind(seasonId, teamId, playerId, shirtNumber)
+      .run();
+    return Astro.redirect(adminRedirectUrl(rosterUrl, { notice: "Player added to roster." }), 303);
+  } catch (error) {
+    console.error("Failed to add player to roster", error);
+    return Astro.redirect(
+      adminRedirectUrl(rosterUrl, {
+        error:
+          "Could not add that player. They may already be on the roster or the shirt number is taken.",
+      }),
+      303,
+    );
+  }
+}
+
+const roster =
+  selectedSeasonId !== null && selectedTeamId !== null
+    ? await dbAll<{
+        player_id: number;
+        shirt_number: number | null;
+        first_name: string;
+        last_name: string;
+        display_name: string | null;
+        position: string | null;
+      }>(
+        db,
+        `SELECT sm.player_id, sm.shirt_number, p.first_name, p.last_name, p.display_name, p.position
+         FROM squad_members sm
+         JOIN players p ON p.id = sm.player_id
+         WHERE sm.season_id = ? AND sm.team_id = ?
+         ORDER BY sm.shirt_number IS NULL, sm.shirt_number, p.last_name, p.first_name`,
+        selectedSeasonId,
+        selectedTeamId,
+      )
+    : [];
+
+const availablePlayers =
+  selectedSeasonId !== null && selectedTeamId !== null
+    ? await dbAll<{
+        id: number;
+        first_name: string;
+        last_name: string;
+        display_name: string | null;
+        position: string | null;
+      }>(
+        db,
+        `SELECT p.id, p.first_name, p.last_name, p.display_name, p.position
+         FROM players p
+         WHERE p.id NOT IN (
+           SELECT player_id FROM squad_members WHERE season_id = ? AND team_id = ?
+         )
+         ORDER BY p.last_name, p.first_name`,
+        selectedSeasonId,
+        selectedTeamId,
+      )
+    : [];
+---
+
+<AdminLayout title="Rosters" active="rosters">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Rosters</h1>
+      <p>Assign players and optional shirt numbers to a team's squad for a season.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel" aria-labelledby="roster-filter-heading">
+      <h2 id="roster-filter-heading">Choose a season and team</h2>
+      <form class="roster-add-controls" method="get" action="/admin/rosters">
+        <div class="field">
+          <label for="season">Season</label>
+          <select class="form-control" id="season" name="season" required>
+            <option value="">Choose a season</option>
+            {seasons.map((season) => (
+              <option value={String(season.id)} selected={selectedSeasonId === season.id}>
+                {season.name}
+                {season.is_current === 1 ? " (current)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div class="field">
+          <label for="team">Team</label>
+          <select class="form-control" id="team" name="team" required>
+            <option value="">Choose a team</option>
+            {teams.map((team) => (
+              <option value={String(team.id)} selected={selectedTeamId === team.id}>
+                {team.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button class="btn btn-secondary" type="submit">
+          Show roster
+        </button>
+      </form>
+    </section>
+
+    {seasons.length === 0 || teams.length === 0 ? (
+      <p class="empty-state">
+        Create at least one <a href="/admin/seasons">season</a> and one{" "}
+        <a href="/admin/teams">team</a> before managing rosters.
+      </p>
+    ) : selectedSeasonId === null || selectedTeamId === null ? (
+      <p class="empty-state">Choose a season and team above to view and edit its roster.</p>
+    ) : (
+      <>
+        <section class="panel" aria-labelledby="roster-add-heading">
+          <h2 id="roster-add-heading">Add a player to this roster</h2>
+          {availablePlayers.length === 0 ? (
+            <p class="empty-state">
+              Every existing player is already on this roster.{" "}
+              <a href="/admin/players">Add a new player</a> if needed.
+            </p>
+          ) : (
+            <form class="roster-add-controls" method="post">
+              <input type="hidden" name="_action" value="add" />
+              <input type="hidden" name="season_id" value={String(selectedSeasonId)} />
+              <input type="hidden" name="team_id" value={String(selectedTeamId)} />
+              <div class="field">
+                <label for="player_id">Player</label>
+                <select class="form-control" id="player_id" name="player_id" required>
+                  <option value="">Choose a player</option>
+                  {availablePlayers.map((player) => (
+                    <option value={String(player.id)}>
+                      {player.display_name || `${player.first_name} ${player.last_name}`}
+                      {player.position ? ` (${player.position})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div class="field">
+                <label for="shirt_number">Shirt number</label>
+                <input
+                  class="form-control"
+                  id="shirt_number"
+                  name="shirt_number"
+                  type="number"
+                  min="1"
+                  max="99"
+                  step="1"
+                />
+              </div>
+              <button class="btn btn-primary" type="submit">
+                Add to roster
+              </button>
+            </form>
+          )}
+        </section>
+
+        <section aria-labelledby="roster-list-heading">
+          <h2 id="roster-list-heading">Current roster</h2>
+          {roster.length === 0 ? (
+            <p class="empty-state">No players assigned yet.</p>
+          ) : (
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="numeric">
+                      No.
+                    </th>
+                    <th scope="col">Player</th>
+                    <th scope="col">Position</th>
+                    <th scope="col" class="actions">
+                      Manage
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roster.map((member) => (
+                    <tr>
+                      <td class="numeric">{member.shirt_number ?? "—"}</td>
+                      <td>
+                        <a href={`/admin/players/${member.player_id}`}>
+                          {member.display_name || `${member.first_name} ${member.last_name}`}
+                        </a>
+                      </td>
+                      <td>{member.position ?? "—"}</td>
+                      <td class="actions">
+                        <form
+                          class="inline-form"
+                          method="post"
+                          onsubmit="return confirm('Remove this player from the roster?')"
+                        >
+                          <input type="hidden" name="_action" value="remove" />
+                          <input type="hidden" name="season_id" value={String(selectedSeasonId)} />
+                          <input type="hidden" name="team_id" value={String(selectedTeamId)} />
+                          <input type="hidden" name="player_id" value={String(member.player_id)} />
+                          <button class="btn btn-danger btn-small" type="submit">
+                            Remove
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </>
+    )}
+  </div>
+</AdminLayout>

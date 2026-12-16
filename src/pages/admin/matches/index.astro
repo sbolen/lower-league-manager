@@ -1,0 +1,279 @@
+---
+import { env } from "cloudflare:workers";
+import MatchForm from "../../../components/admin/MatchForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parseMatchForm, type MatchFormValues } from "../../../lib/admin-forms";
+import { dbAll, dbFirst } from "../../../lib/db";
+import {
+  formatKickoff,
+  normalizeLocalDateTime,
+  parsePositiveInteger,
+} from "../../../lib/validation";
+
+const db = env.DB;
+
+const seasons = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+);
+const competitions = await dbAll<{ id: number; name: string; season_name: string }>(
+  db,
+  `SELECT c.id, c.name, s.name AS season_name
+   FROM competitions c
+   JOIN seasons s ON s.id = c.season_id
+   ORDER BY s.is_current DESC, s.start_date DESC, s.name, c.display_order, c.name`,
+);
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams ORDER BY name",
+);
+const venues = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM venues ORDER BY name",
+);
+
+let errors: string[] = [];
+let values: MatchFormValues = {
+  competition_id: "",
+  matchweek: "",
+  home_team_id: "",
+  away_team_id: "",
+  venue_id: "",
+  kickoff_at: "",
+  status: "scheduled",
+  home_score: "",
+  away_score: "",
+  notes: "",
+};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parseMatchForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    const competitionId = Number(values.competition_id);
+    const homeTeamId = Number(values.home_team_id);
+    const awayTeamId = Number(values.away_team_id);
+    const competition = await dbFirst<{ id: number }>(
+      db,
+      "SELECT id FROM competitions WHERE id = ?",
+      competitionId,
+    );
+    if (!competition) {
+      errors.push("The selected competition no longer exists.");
+    }
+    if (competition && parsePositiveInteger(values.home_team_id) !== null) {
+      const members = await dbAll<{ team_id: number }>(
+        db,
+        "SELECT team_id FROM competition_teams WHERE competition_id = ? AND team_id IN (?, ?)",
+        competitionId,
+        homeTeamId,
+        awayTeamId,
+      );
+      const memberIds = new Set(members.map((row) => row.team_id));
+      if (!memberIds.has(homeTeamId)) {
+        errors.push("The home team is not entered in this competition.");
+      }
+      if (!memberIds.has(awayTeamId)) {
+        errors.push("The away team is not entered in this competition.");
+      }
+    }
+    if (values.venue_id) {
+      const venue = await dbFirst<{ id: number }>(
+        db,
+        "SELECT id FROM venues WHERE id = ?",
+        Number(values.venue_id),
+      );
+      if (!venue) {
+        errors.push("The selected venue no longer exists.");
+      }
+    }
+
+    if (errors.length === 0) {
+      try {
+        const kickoff = normalizeLocalDateTime(values.kickoff_at);
+        const result = await db
+          .prepare(
+            `INSERT INTO matches
+               (competition_id, matchweek, home_team_id, away_team_id, venue_id, kickoff_at, status, notes)
+             VALUES (?, ?, ?, ?, ?, ?, 'scheduled', ?)`,
+          )
+          .bind(
+            competitionId,
+            values.matchweek ? Number(values.matchweek) : null,
+            homeTeamId,
+            awayTeamId,
+            values.venue_id ? Number(values.venue_id) : null,
+            kickoff,
+            values.notes || null,
+          )
+          .run();
+        const newId = Number(result.meta.last_row_id);
+        return Astro.redirect(
+          adminRedirectUrl(`/admin/matches/${newId}`, { notice: "Fixture created." }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to create fixture", error);
+        errors.push("Could not save the fixture. Please check the values and try again.");
+      }
+    }
+  }
+}
+
+const seasonFilterRaw = Astro.url.searchParams.get("season");
+const seasonFilter = parsePositiveInteger(seasonFilterRaw ?? "");
+const activeSeasonFilter =
+  seasonFilter !== null && seasons.some((season) => season.id === seasonFilter)
+    ? seasonFilter
+    : null;
+
+const matches = await dbAll<{
+  id: number;
+  kickoff_at: string;
+  status: string;
+  home_score: number | null;
+  away_score: number | null;
+  matchweek: number | null;
+  competition_name: string;
+  season_name: string;
+  home_team_name: string;
+  away_team_name: string;
+}>(
+  db,
+  `SELECT
+     m.id, m.kickoff_at, m.status, m.home_score, m.away_score, m.matchweek,
+     c.name AS competition_name, s.name AS season_name,
+     ht.name AS home_team_name, at.name AS away_team_name
+   FROM matches m
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   ${activeSeasonFilter !== null ? "WHERE c.season_id = ?" : ""}
+   ORDER BY m.kickoff_at DESC, m.id DESC`,
+  ...(activeSeasonFilter !== null ? [activeSeasonFilter] : []),
+);
+
+const canCreateFixture = competitions.length > 0 && teams.length >= 2;
+---
+
+<AdminLayout title="Fixtures & results" active="matches">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Fixtures &amp; results</h1>
+      <p>Schedule matches, record final scores, and open box scores for completed matches.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    {canCreateFixture ? (
+      <details class="panel" open={errors.length > 0 || matches.length === 0}>
+        <summary>Add a fixture</summary>
+        <MatchForm
+          values={values}
+          competitions={competitions}
+          teams={teams}
+          venues={venues}
+          errors={errors}
+          submitLabel="Create fixture"
+          showResultFields={false}
+        />
+      </details>
+    ) : (
+      <p class="empty-state">
+        Add a <a href="/admin/competitions">competition</a> and at least two{" "}
+        <a href="/admin/teams">teams</a> before scheduling fixtures.
+      </p>
+    )}
+
+    <section aria-labelledby="match-list-heading">
+      <div class="page-header">
+        <h2 id="match-list-heading">All fixtures &amp; results</h2>
+        <form class="roster-add-controls" method="get" action="/admin/matches">
+          <div class="field">
+            <label for="season">Filter by season</label>
+            <select class="form-control" id="season" name="season">
+              <option value="">All seasons</option>
+              {seasons.map((season) => (
+                <option value={String(season.id)} selected={activeSeasonFilter === season.id}>
+                  {season.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button class="btn btn-secondary" type="submit">
+            Filter
+          </button>
+        </form>
+      </div>
+
+      {matches.length === 0 ? (
+        <p class="empty-state">No fixtures or results recorded yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Kickoff</th>
+                <th scope="col">Competition</th>
+                <th scope="col">Match</th>
+                <th scope="col">Score / status</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.map((match) => (
+                <tr>
+                  <td>{formatKickoff(match.kickoff_at)}</td>
+                  <td>
+                    {match.season_name} — {match.competition_name}
+                    {match.matchweek !== null && (
+                      <>
+                        <br />
+                        <span class="hint">Matchweek {match.matchweek}</span>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    <a href={`/admin/matches/${match.id}`}>
+                      {match.home_team_name} vs {match.away_team_name}
+                    </a>
+                  </td>
+                  <td>
+                    {match.status === "completed" &&
+                    match.home_score !== null &&
+                    match.away_score !== null
+                      ? `${match.home_score}–${match.away_score}`
+                      : match.status}
+                  </td>
+                  <td class="actions">
+                    <a class="btn btn-secondary btn-small" href={`/admin/matches/${match.id}`}>
+                      Edit
+                    </a>
+                    {match.status === "completed" && (
+                      <>
+                        {" "}
+                        <a
+                          class="btn btn-secondary btn-small"
+                          href={`/admin/matches/${match.id}/stats`}
+                        >
+                          Box score
+                        </a>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

@@ -1,0 +1,141 @@
+---
+import { env } from "cloudflare:workers";
+import PlayerForm from "../../../components/admin/PlayerForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { parsePlayerForm, type PlayerFormValues } from "../../../lib/admin-forms";
+import { dbAll } from "../../../lib/db";
+import { isUniqueConstraintError } from "../../../lib/validation";
+
+const db = env.DB;
+let errors: string[] = [];
+let values: PlayerFormValues = {
+  first_name: "",
+  last_name: "",
+  display_name: "",
+  slug: "",
+  position: "",
+  photo_url: "",
+  photo_consent: false,
+  bio: "",
+  is_active: true,
+};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parsePlayerForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      await db
+        .prepare(
+          `INSERT INTO players
+             (first_name, last_name, display_name, slug, position, photo_url, photo_consent, bio, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          values.first_name,
+          values.last_name,
+          values.display_name || null,
+          values.slug,
+          values.position || null,
+          values.photo_url || null,
+          values.photo_consent ? 1 : 0,
+          values.bio || null,
+          values.is_active ? 1 : 0,
+        )
+        .run();
+      return Astro.redirect(adminRedirectUrl("/admin/players", { notice: "Player created." }), 303);
+    } catch (error) {
+      console.error("Failed to create player", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A player with that name or slug already exists."
+          : "Could not save the player. Please try again.",
+      );
+    }
+  }
+}
+
+const players = await dbAll<{
+  id: number;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  position: string | null;
+  photo_url: string | null;
+  photo_consent: number;
+  is_active: number;
+}>(
+  db,
+  `SELECT id, first_name, last_name, display_name, position, photo_url, photo_consent, is_active
+   FROM players
+   ORDER BY last_name, first_name`,
+);
+---
+
+<AdminLayout title="Players" active="players">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Players</h1>
+      <p>Create player profiles. Photos require confirmed consent before they are stored.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <details class="panel" open={errors.length > 0 || players.length === 0}>
+      <summary>Add a player</summary>
+      <PlayerForm values={values} errors={errors} submitLabel="Create player" />
+    </details>
+
+    <section aria-labelledby="player-list-heading">
+      <h2 id="player-list-heading">All players</h2>
+      {players.length === 0 ? (
+        <p class="empty-state">No players yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Position</th>
+                <th scope="col">Photo</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {players.map((player) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/players/${player.id}`}>
+                      {player.display_name || `${player.first_name} ${player.last_name}`}
+                    </a>
+                  </td>
+                  <td>{player.position ?? "—"}</td>
+                  <td>
+                    {player.photo_url
+                      ? player.photo_consent === 1
+                        ? "Consent confirmed"
+                        : "Consent missing"
+                      : "None"}
+                  </td>
+                  <td>{player.is_active === 1 ? "Active" : "Inactive"}</td>
+                  <td class="actions">
+                    <a class="btn btn-secondary btn-small" href={`/admin/players/${player.id}`}>
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

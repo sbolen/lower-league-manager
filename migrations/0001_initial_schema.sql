@@ -124,7 +124,7 @@ CREATE TABLE matches (
   home_team_id INTEGER NOT NULL REFERENCES teams (id),
   away_team_id INTEGER NOT NULL REFERENCES teams (id),
   venue_id INTEGER REFERENCES venues (id) ON DELETE SET NULL,
-  -- ISO-8601 date-time, e.g. "2026-09-12T18:00:00Z" or with an offset.
+  -- ISO-8601 local wall-clock date-time as entered by an admin, e.g. "2026-09-12T18:00:00".
   kickoff_at TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'scheduled'
     CHECK (status IN ('scheduled', 'completed', 'postponed', 'cancelled')),

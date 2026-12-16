@@ -1,0 +1,203 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { dbAll, dbFirst } from "../../lib/db";
+import { parseTiebreakersJson, tiebreakerLabel } from "../../lib/validation";
+
+const db = env.DB;
+
+const counts = await dbFirst<{
+  seasons: number;
+  competitions: number;
+  teams: number;
+  players: number;
+  matches: number;
+}>(
+  db,
+  `SELECT
+     (SELECT COUNT(*) FROM seasons) AS seasons,
+     (SELECT COUNT(*) FROM competitions) AS competitions,
+     (SELECT COUNT(*) FROM teams) AS teams,
+     (SELECT COUNT(*) FROM players) AS players,
+     (SELECT COUNT(*) FROM matches) AS matches`,
+);
+
+const currentSeason = await dbFirst<{
+  id: number;
+  name: string;
+  points_win: number;
+  points_draw: number;
+  points_loss: number;
+  tiebreakers: string;
+}>(
+  db,
+  "SELECT id, name, points_win, points_draw, points_loss, tiebreakers FROM seasons WHERE is_current = 1 LIMIT 1",
+);
+
+const competitions = currentSeason
+  ? await dbAll<{
+      id: number;
+      name: string;
+      kind: string;
+      team_count: number;
+      match_count: number;
+      completed_count: number;
+    }>(
+      db,
+      `SELECT
+         c.id,
+         c.name,
+         c.kind,
+         (SELECT COUNT(*) FROM competition_teams ct WHERE ct.competition_id = c.id) AS team_count,
+         (SELECT COUNT(*) FROM matches m WHERE m.competition_id = c.id) AS match_count,
+         (SELECT COUNT(*) FROM matches m WHERE m.competition_id = c.id AND m.status = 'completed') AS completed_count
+       FROM competitions c
+       WHERE c.season_id = ?
+       ORDER BY c.display_order, c.name`,
+      currentSeason.id,
+    )
+  : [];
+---
+
+<AdminLayout title="Dashboard" active="dashboard">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Dashboard</h1>
+      <p>Set up seasons and divisions, then enter teams, players, fixtures, and results.</p>
+    </div>
+    <a class="btn btn-primary" href="/admin/seasons">
+      Add a season
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel" aria-labelledby="quick-heading">
+      <h2 id="quick-heading">Quick actions</h2>
+      <div class="action-grid">
+        <a class="action-tile" href="/admin/seasons">
+          <strong>Seasons</strong>
+          <span>Create seasons, scoring rules, and tiebreakers</span>
+        </a>
+        <a class="action-tile" href="/admin/competitions">
+          <strong>Competitions</strong>
+          <span>Add divisions, cups, and participating teams</span>
+        </a>
+        <a class="action-tile" href="/admin/teams">
+          <strong>Teams</strong>
+          <span>Add your clubs and division opponents</span>
+        </a>
+        <a class="action-tile" href="/admin/players">
+          <strong>Players</strong>
+          <span>Create player profiles and photo consent settings</span>
+        </a>
+        <a class="action-tile" href="/admin/venues">
+          <strong>Venues</strong>
+          <span>Record pitches and addresses</span>
+        </a>
+        <a class="action-tile" href="/admin/rosters">
+          <strong>Rosters</strong>
+          <span>Assign players and shirt numbers to a season squad</span>
+        </a>
+        <a class="action-tile" href="/admin/matches">
+          <strong>Fixtures &amp; results</strong>
+          <span>Schedule matches, enter final scores, and open box scores</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="current-season-heading">
+      <h2 id="current-season-heading">Current season</h2>
+      {currentSeason ? (
+        <div class="stack">
+          <p>
+            <strong>{currentSeason.name}</strong> — wins {currentSeason.points_win} pts, draws{" "}
+            {currentSeason.points_draw} pt, losses {currentSeason.points_loss} pts. Tiebreakers:{" "}
+            {parseTiebreakersJson(currentSeason.tiebreakers)
+              .map((key) => tiebreakerLabel(key))
+              .join(" → ") || "points only"}
+            .
+          </p>
+          {competitions.length === 0 ? (
+            <p class="empty-state">
+              No competitions or divisions in this season yet.{" "}
+              <a href="/admin/competitions">Add a competition</a>.
+            </p>
+          ) : (
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Competition</th>
+                    <th scope="col">Type</th>
+                    <th scope="col" class="numeric">
+                      Teams
+                    </th>
+                    <th scope="col" class="numeric">
+                      Matches
+                    </th>
+                    <th scope="col" class="numeric">
+                      Results in
+                    </th>
+                    <th scope="col" class="actions">
+                      Manage
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {competitions.map((competition) => (
+                    <tr>
+                      <td>
+                        <a href={`/admin/competitions/${competition.id}`}>{competition.name}</a>
+                      </td>
+                      <td>{competition.kind}</td>
+                      <td class="numeric">{competition.team_count}</td>
+                      <td class="numeric">{competition.match_count}</td>
+                      <td class="numeric">{competition.completed_count}</td>
+                      <td class="actions">
+                        <a
+                          class="btn btn-secondary btn-small"
+                          href={`/admin/competitions/${competition.id}`}
+                        >
+                          Edit
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p class="empty-state">
+          No current season is set. Open a season and tick “Make this the current season” to show
+          its snapshot here.
+          {counts?.seasons === 0 && (
+            <>
+              {" "}
+              <a href="/admin/seasons">Create the first season</a>.
+            </>
+          )}
+        </p>
+      )}
+    </section>
+
+    <section class="panel" aria-labelledby="setup-heading">
+      <h2 id="setup-heading">Setup order</h2>
+      <ol class="stack">
+        <li>Create a season with its points values and tiebreakers.</li>
+        <li>Add a competition or division inside that season, then choose participating teams.</li>
+        <li>
+          Add venues and teams, then create player profiles and assign them to season rosters.
+        </li>
+        <li>
+          Schedule fixtures, mark them completed with final scores, and enter player box scores.
+        </li>
+      </ol>
+      <p class="hint">
+        Saved so far: {counts?.seasons ?? 0} seasons, {counts?.competitions ?? 0} competitions,{" "}
+        {counts?.teams ?? 0} teams, {counts?.players ?? 0} players, {counts?.matches ?? 0} fixtures.
+      </p>
+    </section>
+  </div>
+</AdminLayout>

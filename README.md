@@ -108,8 +108,29 @@ export default defineConfig(({ mode }) => ({
 
 D1 migrations live in `migrations/`. The schema covers seasons, competitions/divisions, venues,
 teams, competition entries, players, squad members, fixtures/results, and player match stats, plus a
-derived `team_match_stats` view. See [docs/database.md](./docs/database.md) for the full table
-reference, constraints, and remote migration workflow.
+derived `team_match_stats` view and admin auth tables. See [docs/database.md](./docs/database.md) for
+the full table reference, constraints, and remote migration workflow.
+
+### Admin
+
+Visit `/admin` to sign in and manage seasons, competitions/divisions, venues, teams, players,
+rosters, fixtures, results, and player box scores. The admin area uses a single admin password plus
+signed, D1-backed sessions.
+
+For local development, generate a password hash and session secret and save them in `.dev.vars`
+(ignored by git; see `.dev.vars.example`):
+
+```sh
+node scripts/hash-admin-password.mjs "choose-a-password"
+```
+
+Copy the printed `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` lines into `.dev.vars`, then restart
+`npm run dev`. If those secrets are missing, the admin sign-in page explains what is needed.
+
+In production, set `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` as Worker secrets instead. Sign-in is
+rate-limited per client IP (5 failed attempts per 15 minutes), sessions last 14 days, and
+state-changing admin requests are checked for the same origin. Player photos require confirmed
+consent before a photo URL can be saved.
 
 ### Deploying
 
@@ -155,8 +176,8 @@ will be documented as the project matures.
 - [x] **Milestone 1** — Scaffold the project, MIT LICENSE, README, and basic CI/checks.
 - [x] **Milestone 2** — Database schema and migrations for seasons, competitions/divisions, teams,
       players, venues, fixtures/results, player match stats, and team match stats.
-- [ ] **Milestone 3** — Admin flow for creating a season/division and entering teams, players,
-      fixtures, and results.
+- [x] **Milestone 3** — Admin authentication and admin flow for managing seasons, divisions, venues,
+      teams, players, rosters, fixtures, results, and player box scores.
 - [ ] **Milestone 4** — Standings and stat aggregation with unit tests.
 - [ ] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, and the sortable
       League Table.

@@ -1,0 +1,18 @@
+---
+interface Props {
+  errors: string[];
+}
+
+const { errors } = Astro.props;
+---
+
+{errors.length > 0 && (
+  <div class="form-errors" role="alert">
+    <h2>Please check the following</h2>
+    <ul>
+      {errors.map((error) => (
+        <li>{error}</li>
+      ))}
+    </ul>
+  </div>
+)}

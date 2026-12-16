@@ -1,0 +1,148 @@
+---
+import { env } from "cloudflare:workers";
+import SeasonForm from "../../../components/admin/SeasonForm.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { emptySeasonFormValues, parseSeasonForm } from "../../../lib/admin-forms";
+import { dbAll } from "../../../lib/db";
+import {
+  isUniqueConstraintError,
+  parseTiebreakersJson,
+  tiebreakerLabel,
+} from "../../../lib/validation";
+
+const db = env.DB;
+let errors: string[] = [];
+let values = emptySeasonFormValues();
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const parsed = parseSeasonForm(form);
+  values = parsed.values;
+  errors = parsed.errors;
+
+  if (errors.length === 0) {
+    try {
+      const insert = db
+        .prepare(
+          `INSERT INTO seasons
+             (name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          values.name,
+          values.slug,
+          values.start_date || null,
+          values.end_date || null,
+          values.is_current ? 1 : 0,
+          Number(values.points_win),
+          Number(values.points_draw),
+          Number(values.points_loss),
+          JSON.stringify(values.tiebreakers),
+        );
+      const statements = values.is_current
+        ? [db.prepare("UPDATE seasons SET is_current = 0 WHERE is_current = 1").bind(), insert]
+        : [insert];
+      await db.batch(statements);
+      return Astro.redirect(adminRedirectUrl("/admin/seasons", { notice: "Season created." }), 303);
+    } catch (error) {
+      console.error("Failed to create season", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "A season with that name or slug already exists."
+          : "Could not save the season. Please try again.",
+      );
+    }
+  }
+}
+
+const seasons = await dbAll<{
+  id: number;
+  name: string;
+  slug: string;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: number;
+  points_win: number;
+  points_draw: number;
+  points_loss: number;
+  tiebreakers: string;
+}>(
+  db,
+  `SELECT id, name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers
+   FROM seasons
+   ORDER BY is_current DESC, start_date DESC, name DESC`,
+);
+---
+
+<AdminLayout title="Seasons" active="seasons">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Seasons</h1>
+      <p>Each season carries its own points values and tiebreaker order.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <details class="panel" open={errors.length > 0 || seasons.length === 0}>
+      <summary>Add a season</summary>
+      <SeasonForm values={values} errors={errors} submitLabel="Create season" />
+    </details>
+
+    <section aria-labelledby="season-list-heading">
+      <h2 id="season-list-heading">All seasons</h2>
+      {seasons.length === 0 ? (
+        <p class="empty-state">No seasons yet. Use “Add a season” to create the first one.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Season</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Points (W/D/L)</th>
+                <th scope="col">Tiebreakers</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {seasons.map((season) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/seasons/${season.id}`}>{season.name}</a>
+                    {season.is_current === 1 && (
+                      <>
+                        {" "}
+                        <span class="badge badge-accent">Current</span>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {season.start_date || season.end_date
+                      ? `${season.start_date ?? "—"} to ${season.end_date ?? "—"}`
+                      : "—"}
+                  </td>
+                  <td>
+                    {season.points_win} / {season.points_draw} / {season.points_loss}
+                  </td>
+                  <td>
+                    {parseTiebreakersJson(season.tiebreakers)
+                      .map((key) => tiebreakerLabel(key))
+                      .join(" → ") || "Points only"}
+                  </td>
+                  <td class="actions">
+                    <a class="btn btn-secondary btn-small" href={`/admin/seasons/${season.id}`}>
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>
