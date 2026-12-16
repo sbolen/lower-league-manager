@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-16T20:35:32.862Z",
+  "generatedAt": "2026-12-16T21:47:06.567Z",
   "title": "Design System: Lower League Manager",
   "extensions": {
     "colorMeta": {
@@ -288,6 +288,36 @@
           "#e5c584",
           "#ffecc3"
         ]
+      },
+      "card-yellow": {
+        "role": "neutral",
+        "displayName": "Card Yellow",
+        "canonical": "#efc34d",
+        "tonalRamp": [
+          "#3a2b00",
+          "#5c4700",
+          "#806600",
+          "#a88700",
+          "#d1ab00",
+          "#efc34d",
+          "#ffe28c",
+          "#fff3d1"
+        ]
+      },
+      "card-red": {
+        "role": "neutral",
+        "displayName": "Card Red",
+        "canonical": "#d94f43",
+        "tonalRamp": [
+          "#3d0905",
+          "#641711",
+          "#8f2920",
+          "#b83a30",
+          "#d94f43",
+          "#f17a6f",
+          "#ffb3a8",
+          "#ffe1dc"
+        ]
       }
     },
     "typographyMeta": {
@@ -301,7 +331,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Card titles; callout titles use 1.1rem."
+        "purpose": "Feature-card titles, page titles, and team names."
       },
       "brand": {
         "displayName": "Brand",
@@ -318,13 +348,29 @@
       "label": {
         "displayName": "Label",
         "purpose": "Uppercase eyebrow kicker above the hero headline."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Panel headings, callout titles, and event-feed headings."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Compact UI copy, card descriptions, nav links, and dense tables."
+      },
+      "support": {
+        "displayName": "Support",
+        "purpose": "Hints, footers, table headings, small buttons, and secondary event details."
+      },
+      "score": {
+        "displayName": "Score",
+        "purpose": "Live match scoreboard numerals."
       }
     },
     "shadows": [
       {
         "name": "card-lift",
         "value": "0 1px 2px rgb(0 0 0 / 4%)",
-        "purpose": "Feature cards only; the only shadow in the system."
+        "purpose": "Feature cards, action tiles, crest chips, minute bubbles, and event cards; the only shadow in the system."
       }
     ],
     "motion": [],
@@ -398,7 +444,7 @@
     "keyCharacteristics": [
       "Warm paper background and chalk-white surfaces with deep ink-green text; forest green is the single accent hue (brightened in dark mode).",
       "System sans-serif typography with fluid display and headline sizes, clear weight hierarchy, and comfortable line lengths.",
-      "1px structural rules, modest corner radii (0.45rem–0.9rem), and a single hairline card shadow.",
+      "1px structural rules, modest corner radii (0.45rem–0.9rem, plus 0.14rem event-card icons), and a single hairline card shadow.",
       "Soft green tinted callouts and a high-contrast ember focus ring; light and dark color schemes are both first-class.",
       "Flat, tonal depth: hierarchy comes from surface contrast and borders, never heavy shadows."
     ],
