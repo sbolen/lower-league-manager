@@ -488,8 +488,20 @@ const awayPlayers = liveState
   ? await listLiveSquadPlayers(db, match.season_id, match.away_team_id)
   : [];
 const sides = [
-  { key: "home", teamId: match.home_team_id, teamName: match.home_team_name, players: homePlayers },
-  { key: "away", teamId: match.away_team_id, teamName: match.away_team_name, players: awayPlayers },
+  {
+    key: "away",
+    sideLabel: "Away Team",
+    teamId: match.away_team_id,
+    teamName: match.away_team_name,
+    players: awayPlayers,
+  },
+  {
+    key: "home",
+    sideLabel: "Home Team",
+    teamId: match.home_team_id,
+    teamName: match.home_team_name,
+    players: homePlayers,
+  },
 ];
 const startedMs = liveState ? Date.parse(liveState.started_at) : NaN;
 const currentMinute = Number.isNaN(startedMs)
@@ -574,94 +586,100 @@ const currentMinute = Number.isNaN(startedMs)
         </div>
       </section>
 
-      <div class="stack-lg">
-        {sides.map((side) => (
-          <section class="panel stack" aria-labelledby={`event-heading-${side.key}`}>
-            <h2 id={`event-heading-${side.key}`}>Add event — {side.teamName}</h2>
-            <form class="admin-form" method="post">
-              <input type="hidden" name="_action" value="add_event" />
-              <input type="hidden" name="team_id" value={String(side.teamId)} />
-              <div class="form-grid">
-                <div class="field">
-                  <label for={`event_type_${side.key}`}>Event</label>
-                  <select class="form-control" id={`event_type_${side.key}`} name="event_type">
-                    <option value="goal">Goal</option>
-                    <option value="penalty_scored">Penalty scored</option>
-                    <option value="penalty_saved">Penalty saved</option>
-                    <option value="yellow_card">Yellow card</option>
-                    <option value="red_card">Red card</option>
-                  </select>
+      <section class="panel stack" aria-labelledby="add-event-heading">
+        <h2 id="add-event-heading">Add Event</h2>
+        <div class="event-add-grid">
+          {sides.map((side) => (
+            <section class="event-add-column" aria-labelledby={`event-heading-${side.key}`}>
+              <h3 class="event-add-team" id={`event-heading-${side.key}`}>
+                <span class="event-add-side">{side.sideLabel}</span>
+                <span>{side.teamName}</span>
+              </h3>
+              <form class="admin-form event-add-form" method="post">
+                <input type="hidden" name="_action" value="add_event" />
+                <input type="hidden" name="team_id" value={String(side.teamId)} />
+                <div class="form-grid">
+                  <div class="field">
+                    <label for={`event_type_${side.key}`}>Event</label>
+                    <select class="form-control" id={`event_type_${side.key}`} name="event_type">
+                      <option value="goal">Goal</option>
+                      <option value="penalty_scored">Penalty scored</option>
+                      <option value="penalty_saved">Penalty saved</option>
+                      <option value="yellow_card">Yellow card</option>
+                      <option value="red_card">Red card</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for={`minute_${side.key}`}>Minute</label>
+                    <input
+                      class="form-control compact-number"
+                      id={`minute_${side.key}`}
+                      name="minute"
+                      type="number"
+                      min="1"
+                      max="150"
+                      step="1"
+                      required
+                      value={currentMinute}
+                    />
+                  </div>
+                  <div class="field">
+                    <label for={`stoppage_${side.key}`}>Stoppage (optional)</label>
+                    <input
+                      class="form-control compact-number"
+                      id={`stoppage_${side.key}`}
+                      name="stoppage_minute"
+                      type="number"
+                      min="0"
+                      max="30"
+                      step="1"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for={`player_${side.key}`}>Player</label>
+                    <select class="form-control" id={`player_${side.key}`} name="player_id">
+                      <option value="">Team event (no player)</option>
+                      {side.players.map((player) => (
+                        <option value={String(player.id)}>
+                          {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
+                          {player.name}
+                          {player.position ? ` (${player.position})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for={`assist_${side.key}`}>Assist (goals only)</label>
+                    <select class="form-control" id={`assist_${side.key}`} name="assist_player_id">
+                      <option value="">No assist</option>
+                      {side.players.map((player) => (
+                        <option value={String(player.id)}>
+                          {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
+                          {player.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for={`minute_${side.key}`}>Minute</label>
-                  <input
-                    class="form-control compact-number"
-                    id={`minute_${side.key}`}
-                    name="minute"
-                    type="number"
-                    min="1"
-                    max="150"
-                    step="1"
-                    required
-                    value={currentMinute}
-                  />
+                {side.players.length === 0 && (
+                  <p class="hint">
+                    No players are on this team's roster; you can still record team-only events.{" "}
+                    <a href={`/admin/rosters?season=${match.season_id}&team=${side.teamId}`}>
+                      Manage roster
+                    </a>
+                  </p>
+                )}
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">
+                    Add event
+                  </button>
                 </div>
-                <div class="field">
-                  <label for={`stoppage_${side.key}`}>Stoppage (optional)</label>
-                  <input
-                    class="form-control compact-number"
-                    id={`stoppage_${side.key}`}
-                    name="stoppage_minute"
-                    type="number"
-                    min="0"
-                    max="30"
-                    step="1"
-                    placeholder="0"
-                  />
-                </div>
-                <div class="field">
-                  <label for={`player_${side.key}`}>Player</label>
-                  <select class="form-control" id={`player_${side.key}`} name="player_id">
-                    <option value="">Team event (no player)</option>
-                    {side.players.map((player) => (
-                      <option value={String(player.id)}>
-                        {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
-                        {player.name}
-                        {player.position ? ` (${player.position})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div class="field">
-                  <label for={`assist_${side.key}`}>Assist (goals only)</label>
-                  <select class="form-control" id={`assist_${side.key}`} name="assist_player_id">
-                    <option value="">No assist</option>
-                    {side.players.map((player) => (
-                      <option value={String(player.id)}>
-                        {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
-                        {player.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              {side.players.length === 0 && (
-                <p class="hint">
-                  No players are on this team's roster; you can still record team-only events.{" "}
-                  <a href={`/admin/rosters?season=${match.season_id}&team=${side.teamId}`}>
-                    Manage roster
-                  </a>
-                </p>
-              )}
-              <div class="form-actions">
-                <button class="btn btn-primary" type="submit">
-                  Add event
-                </button>
-              </div>
-            </form>
-          </section>
-        ))}
-      </div>
+              </form>
+            </section>
+          ))}
+        </div>
+      </section>
 
       <section class="panel stack" aria-labelledby="live-timeline-heading">
         <h2 id="live-timeline-heading">Event timeline</h2>
