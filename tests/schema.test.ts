@@ -91,6 +91,8 @@ describe("database migrations", () => {
       "admin_sessions",
       "competition_teams",
       "competitions",
+      "match_events",
+      "match_live_state",
       "matches",
       "player_match_stats",
       "players",
@@ -103,6 +105,7 @@ describe("database migrations", () => {
       "team_match_stats",
     ]);
     expect(objects.filter((o) => o.type === "trigger").map((o) => o.name)).toEqual([
+      "match_events_team_participant_insert",
       "player_match_stats_team_participant_insert",
       "player_match_stats_team_participant_update",
     ]);
@@ -381,6 +384,57 @@ describe("database migrations", () => {
         .run(matchId, playerId),
     ).toThrow(/participant/);
 
+    db.close();
+  });
+
+  it("stores live match state and events with participant validation and cascade cleanup", () => {
+    const db = createDatabase();
+    const { matchId, homeTeamId, awayTeamId } = seedMatchFixture(db);
+    const playerId = insert(
+      db,
+      "INSERT INTO players (first_name, last_name, slug) VALUES ('Live', 'Scorer', 'live-scorer')",
+    );
+
+    insert(
+      db,
+      "INSERT INTO match_live_state (match_id, home_score, away_score) VALUES (?, 1, 0)",
+      matchId,
+    );
+    insert(
+      db,
+      `INSERT INTO match_events (match_id, team_id, player_id, event_type, minute)
+       VALUES (?, ?, ?, 'goal', 12)`,
+      matchId,
+      homeTeamId,
+      playerId,
+    );
+    expect(() =>
+      insert(
+        db,
+        `INSERT INTO match_events (match_id, team_id, event_type, minute)
+         VALUES (?, 999, 'yellow_card', 20)`,
+        matchId,
+      ),
+    ).toThrow(/participant/);
+    expect(
+      db
+        .prepare("SELECT home_score, away_score FROM match_live_state WHERE match_id = ?")
+        .get(matchId),
+    ).toEqual({ home_score: 1, away_score: 0 });
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM match_events WHERE match_id = ?").get(matchId),
+    ).toEqual({ count: 1 });
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM match_events WHERE team_id = ?").get(awayTeamId),
+    ).toEqual({ count: 0 });
+
+    db.prepare("DELETE FROM matches WHERE id = ?").run(matchId);
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM match_live_state WHERE match_id = ?").get(matchId),
+    ).toEqual({ count: 0 });
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM match_events WHERE match_id = ?").get(matchId),
+    ).toEqual({ count: 0 });
     db.close();
   });
 

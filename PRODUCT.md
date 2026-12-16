@@ -46,6 +46,7 @@ Manual data entry is the product's core mechanism: every number starts with data
 - **Team stats:** played, won, drawn, lost, goals for, goals against, goal difference, points, clean sheets, and recent form.
 - **Admin authentication:** a single admin password hash stored as a secret, with sessions in D1 and a signed, HttpOnly cookie.
 - **Public profiles:** text profiles are public; photos are optional, off by default, and require an admin to confirm consent before publishing.
+- **Live matchday:** volunteers can start a scheduled match live, record goals/assists/cards (with optional player attribution) on a mobile console, and finish or cancel the session; the public live page and fixtures show live scores while standings wait for full time.
 - **CSV/spreadsheet import/export:** CSV exports are available for public league data and admin reference data; CSV import and a multi-sheet Excel (.xlsx) workbook export are planned later.
 - **Scope constraint:** one deployment per club or league; no club-specific hard-coding.
 - **Open decisions:** CSV import/export scope is not fixed; deployment credentials in CI are not yet configured.

@@ -144,8 +144,12 @@ const seasonQuery = season ? `?season=${season.slug}` : "";
                   <td data-sort-value={match.awayTeamName.toLowerCase()}>
                     <a href={`/teams/${match.awayTeamSlug}${seasonQuery}`}>{match.awayTeamName}</a>
                   </td>
-                  <td data-sort-value={match.status === "completed" ? 0 : 1}>
-                    {formatMatchScore(match)}
+                  <td data-sort-value={match.live ? 0.5 : match.status === "completed" ? 0 : 1}>
+                    {match.live ? (
+                      <a href={`/live/${match.id}`}>{formatMatchScore(match)}</a>
+                    ) : (
+                      formatMatchScore(match)
+                    )}
                   </td>
                   <td data-sort-value={(match.venueName ?? "").toLowerCase()}>
                     {match.venueName ?? "—"}

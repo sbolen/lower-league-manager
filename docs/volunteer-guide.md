@@ -135,6 +135,34 @@ If you change a completed match's teams or change its status away from completed
 recorded box score, the match form will ask you to remove the box score first (clear the players'
 rows and save the box score).
 
+## Running a match live
+
+For a scheduled match, open the match page and choose **Start live match** (or **Open live console**).
+The live console is designed for a phone or tablet at the touchline.
+
+1. Choose **Start live match** at kickoff. The live score starts at 0–0, and supporters can follow
+   the match at `/live/<match>` and from the **Fixtures** page.
+2. For each event, use the **Add event** panel for the relevant team:
+   - **Event** — Goal, Yellow card, or Red card.
+   - **Minute** — defaults to the current elapsed match minute; change it if needed.
+   - **Player** — pick the player from that team's season roster, or leave **Team event (no player)**
+     if the player isn't in your rosters (useful for opponent goals/cards).
+   - **Assist (goals only)** — optional; pick a different player from the same team.
+   - Choose **Add event**. Goals update the live score immediately; player events update the
+     scorer/assister/card stats automatically.
+3. The **Event timeline** shows every recorded event. If you make a mistake, choose **Undo** on that
+   event — this removes it, reverses the score/stat change, and cleans up any empty stat rows.
+4. When the match ends, choose **Finish match**. This copies the live score into the match, marks it
+   completed, and takes you to the box score page to fill in starts, minutes, clean sheets, and
+   goals conceded for the players who appeared.
+5. If the live session should not count, choose **Cancel live session**. This removes the live
+   score, events, and live-recorded player stats and leaves the match scheduled again.
+
+Standings and season stats do not include the match while it is live — they update when you finish
+it. The public live page refreshes automatically about every 12 seconds, and the fixtures list shows
+a live score and link while the match is in progress. The match form cannot change teams or status
+while a live session is running; finish or cancel the live session first.
+
 ## Fixing mistakes
 
 - **Edit any record** by opening it from its list page. Changes update public pages immediately.

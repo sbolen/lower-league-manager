@@ -1,0 +1,137 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { env } from "cloudflare:workers";
+import { getLiveEventLabel, getMatchLiveSnapshot, type LiveEventView } from "../../lib/live";
+import { formatKickoff, parsePositiveInteger } from "../../lib/validation";
+
+const matchId = parsePositiveInteger(Astro.params.id ?? "");
+const snapshot = matchId === null ? null : await getMatchLiveSnapshot(env.DB, matchId);
+if (!snapshot) {
+  Astro.response.status = 404;
+}
+
+const statusLabels: Record<string, string> = {
+  scheduled: "Scheduled",
+  live: "Live",
+  completed: "Full time",
+  postponed: "Postponed",
+  cancelled: "Cancelled",
+};
+
+function eventText(event: LiveEventView): string {
+  if (event.eventType === "goal") {
+    const scorer = event.playerName ?? "Team goal";
+    return event.assistName ? `${scorer} (assist: ${event.assistName})` : scorer;
+  }
+  return event.playerName ? `${event.playerName}` : "Team";
+}
+---
+
+<BaseLayout
+  title={snapshot ? `${snapshot.homeTeamName} vs ${snapshot.awayTeamName}` : "Match not found"}
+  description={
+    snapshot
+      ? `Live matchday centre for ${snapshot.homeTeamName} vs ${snapshot.awayTeamName}.`
+      : undefined
+  }
+  active="live"
+>
+  {!snapshot ? (
+    <>
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Match not found</h1>
+          <p>There is no match at this address.</p>
+        </div>
+      </div>
+      <p class="empty-state">
+        <a href="/fixtures">Browse fixtures and results</a>.
+      </p>
+    </>
+  ) : (
+    <div class="stack-lg" data-live-match data-match-id={snapshot.id}>
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Match centre</h1>
+          <p>
+            {snapshot.seasonName} · {snapshot.competitionName}
+            {snapshot.matchweek ? ` · Matchweek ${snapshot.matchweek}` : ""}
+          </p>
+        </div>
+        <a class="btn btn-secondary" href="/fixtures">
+          Fixtures &amp; results
+        </a>
+      </div>
+
+      <section class="panel live-scoreboard" aria-label="Match score">
+        <div class="live-team">
+          <a href={`/teams/${snapshot.homeTeamSlug}?season=${snapshot.seasonSlug}`}>
+            {snapshot.homeTeamName}
+          </a>
+        </div>
+        <div class="live-score" data-live-score>
+          {snapshot.homeScore !== null && snapshot.awayScore !== null
+            ? `${snapshot.homeScore}–${snapshot.awayScore}`
+            : "–"}
+        </div>
+        <div class="live-team">
+          <a href={`/teams/${snapshot.awayTeamSlug}?season=${snapshot.seasonSlug}`}>
+            {snapshot.awayTeamName}
+          </a>
+        </div>
+        <div class="live-meta">
+          <span
+            class:list={["badge", snapshot.status === "live" && "badge-accent"]}
+            data-live-status
+          >
+            {statusLabels[snapshot.status] ?? snapshot.status}
+          </span>
+          <span class="hint">
+            {formatKickoff(snapshot.kickoffAt)}
+            {snapshot.venueName ? ` · ${snapshot.venueName}` : ""}
+          </span>
+        </div>
+      </section>
+
+      <section class="panel stack" aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading">Match events</h2>
+        <ol class="live-timeline" data-live-timeline>
+          {snapshot.events.length === 0 ? (
+            <li class="hint">No events recorded yet.</li>
+          ) : (
+            snapshot.events.map((event) => (
+              <li class="timeline-event">
+                <span class="timeline-minute">{event.minute}'</span>
+                <span class="timeline-body">
+                  <strong>{getLiveEventLabel(event)}</strong>
+                  <span>
+                    {" "}
+                    — {event.teamName}
+                    {event.eventType === "goal"
+                      ? ` · ${eventText(event)}`
+                      : event.playerName
+                        ? ` · ${eventText(event)}`
+                        : ""}
+                  </span>
+                </span>
+              </li>
+            ))
+          )}
+        </ol>
+        <p class="hint" data-live-updated>
+          Updates automatically every 12 seconds.
+        </p>
+      </section>
+
+      <p class="hint">
+        <a href={`/table?season=${snapshot.seasonSlug}&competition=${snapshot.competitionSlug}`}>
+          View league table
+        </a>{" "}
+        · Standings and season stats include a match once it is completed.
+      </p>
+    </div>
+  )}
+  <script>
+    import "../../scripts/live-match";
+  </script>
+</BaseLayout>

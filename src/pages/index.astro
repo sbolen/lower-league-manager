@@ -1,12 +1,14 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { env } from "cloudflare:workers";
+import { listLiveMatchSummaries } from "../lib/live";
 import { getStandingsForCompetition, resolvePublicContext } from "../lib/public-data";
 
 export const prerender = false;
 
 const db = env.DB;
 const context = await resolvePublicContext(db, Astro.url);
+const liveMatches = await listLiveMatchSummaries(db);
 const standings =
   context.season && context.competition
     ? await getStandingsForCompetition(db, context.season, context.competition)
@@ -53,6 +55,23 @@ const features = [
 ---
 
 <BaseLayout active="home">
+  {liveMatches.length > 0 && (
+    <section class="callout live-banner" aria-labelledby="live-now-heading">
+      <h2 id="live-now-heading">Live now</h2>
+      <ul class="live-banner-list">
+        {liveMatches.map((match) => (
+          <li>
+            <a href={`/live/${match.id}`}>
+              <strong>
+                {match.homeTeamName} {match.homeScore}–{match.awayScore} {match.awayTeamName}
+              </strong>
+            </a>{" "}
+            <span class="hint">· {match.competitionName}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
   <section class="hero" aria-labelledby="hero-heading">
     <h1 id="hero-heading">Run your league on your own data.</h1>
     <p class="lead">

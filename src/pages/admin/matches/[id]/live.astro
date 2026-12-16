@@ -1,0 +1,679 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../../lib/admin";
+import { dbFirst } from "../../../../lib/db";
+import {
+  getLiveEventLabel,
+  getMatchLiveSnapshot,
+  listLiveSquadPlayers,
+  type LiveEventView,
+} from "../../../../lib/live";
+import { formatKickoff, parsePositiveInteger } from "../../../../lib/validation";
+
+const db = env.DB;
+const matchId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (matchId === null) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+interface MatchRow {
+  id: number;
+  status: string;
+  home_team_id: number;
+  away_team_id: number;
+  home_team_name: string;
+  away_team_name: string;
+  competition_name: string;
+  season_id: number;
+  season_name: string;
+  kickoff_at: string;
+  venue_name: string | null;
+}
+
+const match = await dbFirst<MatchRow>(
+  db,
+  `SELECT
+     m.id, m.status, m.home_team_id, m.away_team_id,
+     ht.name AS home_team_name, at.name AS away_team_name,
+     c.name AS competition_name, c.season_id, s.name AS season_name,
+     m.kickoff_at, v.name AS venue_name
+   FROM matches m
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   LEFT JOIN venues v ON v.id = m.venue_id
+   WHERE m.id = ?`,
+  matchId,
+);
+
+if (!match) {
+  return Astro.redirect(adminRedirectUrl("/admin/matches", { error: "Match not found." }), 303);
+}
+
+const liveConsoleUrl = `/admin/matches/${matchId}/live`;
+
+interface LiveStateRow {
+  match_id: number;
+  home_score: number;
+  away_score: number;
+  started_at: string;
+  updated_at: string;
+}
+
+async function loadLiveState(): Promise<LiveStateRow | null> {
+  return dbFirst<LiveStateRow>(
+    db,
+    "SELECT match_id, home_score, away_score, started_at, updated_at FROM match_live_state WHERE match_id = ?",
+    matchId,
+  );
+}
+
+function upsertPlayerStatStatement(
+  teamId: number,
+  playerId: number,
+  column: "goals" | "assists" | "yellow_cards" | "red_cards",
+) {
+  const goals = column === "goals" ? 1 : 0;
+  const assists = column === "assists" ? 1 : 0;
+  const yellowCards = column === "yellow_cards" ? 1 : 0;
+  const redCards = column === "red_cards" ? 1 : 0;
+  return db
+    .prepare(
+      `INSERT INTO player_match_stats
+         (match_id, player_id, team_id, started, minutes_played, goals, assists,
+          yellow_cards, red_cards, clean_sheet, goals_conceded)
+       VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?, 0, 0)
+       ON CONFLICT(match_id, player_id) DO UPDATE SET
+         team_id = excluded.team_id,
+         goals = goals + excluded.goals,
+         assists = assists + excluded.assists,
+         yellow_cards = yellow_cards + excluded.yellow_cards,
+         red_cards = red_cards + excluded.red_cards,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+    )
+    .bind(matchId, playerId, teamId, goals, assists, yellowCards, redCards);
+}
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("_action") ?? "");
+  const currentLive = await loadLiveState();
+
+  if (action === "start") {
+    if (match.status !== "scheduled") {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Only scheduled matches can be started live." }),
+        303,
+      );
+    }
+    if (currentLive) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { notice: "Match is already live." }),
+        303,
+      );
+    }
+    try {
+      await db.prepare("INSERT INTO match_live_state (match_id) VALUES (?)").bind(matchId).run();
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { notice: "Live match started at 0–0." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to start live match", error);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Could not start the live match. Try again." }),
+        303,
+      );
+    }
+  }
+
+  if (action === "finish") {
+    if (!currentLive) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "This match is not live." }),
+        303,
+      );
+    }
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `UPDATE matches
+             SET status = 'completed', home_score = ?, away_score = ?,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?`,
+          )
+          .bind(currentLive.home_score, currentLive.away_score, matchId),
+        db.prepare("DELETE FROM match_live_state WHERE match_id = ?").bind(matchId),
+      ]);
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/matches/${matchId}/stats`, {
+          notice:
+            "Match finished. Complete the box score below for minutes, starts, and goalkeeper stats.",
+        }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to finish live match", error);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Could not finish the match. Try again." }),
+        303,
+      );
+    }
+  }
+
+  if (action === "cancel") {
+    if (!currentLive) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "This match is not live." }),
+        303,
+      );
+    }
+    try {
+      await db.batch([
+        db.prepare("DELETE FROM player_match_stats WHERE match_id = ?").bind(matchId),
+        db.prepare("DELETE FROM match_events WHERE match_id = ?").bind(matchId),
+        db.prepare("DELETE FROM match_live_state WHERE match_id = ?").bind(matchId),
+      ]);
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/matches/${matchId}`, { notice: "Live session cancelled." }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to cancel live match", error);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Could not cancel the live session." }),
+        303,
+      );
+    }
+  }
+
+  if (action === "add_event") {
+    if (!currentLive) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Start the live match before adding events." }),
+        303,
+      );
+    }
+    const eventType = String(form.get("event_type") ?? "");
+    const teamIdRaw = String(form.get("team_id") ?? "");
+    const teamId = parsePositiveInteger(teamIdRaw);
+    const minuteRaw = String(form.get("minute") ?? "").trim();
+    const minute = parsePositiveInteger(minuteRaw);
+    const playerIdRaw = String(form.get("player_id") ?? "").trim();
+    const assistIdRaw = String(form.get("assist_player_id") ?? "").trim();
+    const playerId = playerIdRaw ? parsePositiveInteger(playerIdRaw) : null;
+    const assistId = assistIdRaw ? parsePositiveInteger(assistIdRaw) : null;
+
+    if (!["goal", "yellow_card", "red_card"].includes(eventType)) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose an event type." }),
+        303,
+      );
+    }
+    if (teamId === null || (teamId !== match.home_team_id && teamId !== match.away_team_id)) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose a team in this match." }),
+        303,
+      );
+    }
+    if (minute === null || minute < 1 || minute > 150) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Enter a minute between 1 and 150." }),
+        303,
+      );
+    }
+    if (playerIdRaw && playerId === null) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose a valid player." }),
+        303,
+      );
+    }
+    if (assistIdRaw && assistId === null) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose a valid assist player." }),
+        303,
+      );
+    }
+    if (assistId !== null && eventType !== "goal") {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Assists can only be added to goals." }),
+        303,
+      );
+    }
+    if (assistId !== null && playerId === null) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose a scorer before adding an assist." }),
+        303,
+      );
+    }
+    if (playerId !== null && assistId !== null && playerId === assistId) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, {
+          error: "The assist must be a different player from the scorer.",
+        }),
+        303,
+      );
+    }
+
+    const roster = await listLiveSquadPlayers(db, match.season_id, teamId);
+    const rosterIds = new Set(roster.map((player) => player.id));
+    if (playerId !== null && !rosterIds.has(playerId)) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, {
+          error:
+            "Choose a player from that team's roster, or leave the player blank for a team event.",
+        }),
+        303,
+      );
+    }
+    if (assistId !== null && !rosterIds.has(assistId)) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Choose an assist from that team's roster." }),
+        303,
+      );
+    }
+
+    const statements = [
+      db
+        .prepare(
+          `INSERT INTO match_events (match_id, team_id, player_id, related_player_id, event_type, minute)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(matchId, teamId, playerId, assistId, eventType, minute),
+    ];
+    if (eventType === "goal") {
+      if (teamId === match.home_team_id) {
+        statements.push(
+          db
+            .prepare(
+              `UPDATE match_live_state
+               SET home_score = home_score + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+               WHERE match_id = ?`,
+            )
+            .bind(matchId),
+        );
+      } else {
+        statements.push(
+          db
+            .prepare(
+              `UPDATE match_live_state
+               SET away_score = away_score + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+               WHERE match_id = ?`,
+            )
+            .bind(matchId),
+        );
+      }
+    } else {
+      statements.push(
+        db
+          .prepare(
+            "UPDATE match_live_state SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE match_id = ?",
+          )
+          .bind(matchId),
+      );
+    }
+    if (playerId !== null) {
+      const column =
+        eventType === "goal" ? "goals" : eventType === "yellow_card" ? "yellow_cards" : "red_cards";
+      statements.push(upsertPlayerStatStatement(teamId, playerId, column));
+    }
+    if (assistId !== null) {
+      statements.push(upsertPlayerStatStatement(teamId, assistId, "assists"));
+    }
+
+    try {
+      await db.batch(statements);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, {
+          notice: `${getLiveEventLabel({ eventType: eventType as "goal" | "yellow_card" | "red_card" })} recorded.`,
+        }),
+        303,
+      );
+    } catch (error) {
+      console.error("Failed to record live event", error);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Could not record the event. Try again." }),
+        303,
+      );
+    }
+  }
+
+  if (action === "undo_event") {
+    if (!currentLive) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "This match is not live." }),
+        303,
+      );
+    }
+    const eventId = parsePositiveInteger(String(form.get("event_id") ?? ""));
+    if (eventId === null) {
+      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { error: "Event not found." }), 303);
+    }
+    const event = await dbFirst<{
+      id: number;
+      team_id: number;
+      player_id: number | null;
+      related_player_id: number | null;
+      event_type: "goal" | "yellow_card" | "red_card";
+    }>(
+      db,
+      "SELECT id, team_id, player_id, related_player_id, event_type FROM match_events WHERE id = ? AND match_id = ?",
+      eventId,
+      matchId,
+    );
+    if (!event) {
+      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { error: "Event not found." }), 303);
+    }
+
+    const statements: D1PreparedStatement[] = [
+      db.prepare("DELETE FROM match_events WHERE id = ? AND match_id = ?").bind(eventId, matchId),
+      db
+        .prepare(
+          "UPDATE match_live_state SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE match_id = ?",
+        )
+        .bind(matchId),
+    ];
+    if (event.event_type === "goal") {
+      const scoreColumn = event.team_id === match.home_team_id ? "home_score" : "away_score";
+      statements.push(
+        db
+          .prepare(
+            `UPDATE match_live_state
+             SET ${scoreColumn} = CASE WHEN ${scoreColumn} > 0 THEN ${scoreColumn} - 1 ELSE 0 END
+             WHERE match_id = ?`,
+          )
+          .bind(matchId),
+      );
+    }
+    const statColumn =
+      event.event_type === "goal"
+        ? "goals"
+        : event.event_type === "yellow_card"
+          ? "yellow_cards"
+          : "red_cards";
+    const affectedPlayers: number[] = [];
+    if (event.player_id !== null) {
+      affectedPlayers.push(event.player_id);
+      statements.push(
+        db
+          .prepare(
+            `UPDATE player_match_stats
+             SET ${statColumn} = CASE WHEN ${statColumn} > 0 THEN ${statColumn} - 1 ELSE 0 END
+             WHERE match_id = ? AND player_id = ?`,
+          )
+          .bind(matchId, event.player_id),
+      );
+    }
+    if (event.related_player_id !== null) {
+      affectedPlayers.push(event.related_player_id);
+      statements.push(
+        db
+          .prepare(
+            `UPDATE player_match_stats
+             SET assists = CASE WHEN assists > 0 THEN assists - 1 ELSE 0 END
+             WHERE match_id = ? AND player_id = ?`,
+          )
+          .bind(matchId, event.related_player_id),
+      );
+    }
+    for (const playerId of affectedPlayers) {
+      statements.push(
+        db
+          .prepare(
+            `DELETE FROM player_match_stats
+             WHERE match_id = ? AND player_id = ?
+               AND started = 0 AND minutes_played = 0 AND goals = 0 AND assists = 0
+               AND yellow_cards = 0 AND red_cards = 0 AND clean_sheet = 0 AND goals_conceded = 0`,
+          )
+          .bind(matchId, playerId),
+      );
+    }
+    try {
+      await db.batch(statements);
+      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { notice: "Event removed." }), 303);
+    } catch (error) {
+      console.error("Failed to undo live event", error);
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, { error: "Could not remove the event. Try again." }),
+        303,
+      );
+    }
+  }
+}
+
+const liveState = await loadLiveState();
+const snapshot = await getMatchLiveSnapshot(db, matchId);
+const homePlayers = liveState
+  ? await listLiveSquadPlayers(db, match.season_id, match.home_team_id)
+  : [];
+const awayPlayers = liveState
+  ? await listLiveSquadPlayers(db, match.season_id, match.away_team_id)
+  : [];
+const sides = [
+  { key: "home", teamId: match.home_team_id, teamName: match.home_team_name, players: homePlayers },
+  { key: "away", teamId: match.away_team_id, teamName: match.away_team_name, players: awayPlayers },
+];
+const startedMs = liveState ? Date.parse(liveState.started_at) : NaN;
+const currentMinute = Number.isNaN(startedMs)
+  ? 1
+  : Math.min(150, Math.max(1, Math.ceil((Date.now() - startedMs) / 60_000)));
+
+function describeEvent(event: LiveEventView): string {
+  if (event.eventType === "goal") {
+    const scorer = event.playerName ?? "Team goal";
+    return event.assistName ? `${scorer} (assist: ${event.assistName})` : scorer;
+  }
+  return event.playerName ?? "Team event";
+}
+---
+
+<AdminLayout title={`Live: ${match.home_team_name} vs ${match.away_team_name}`} active="matches">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">
+        Live console: {match.home_team_name} vs {match.away_team_name}
+      </h1>
+      <p>
+        {match.season_name} · {match.competition_name} · {formatKickoff(match.kickoff_at)}
+      </p>
+    </div>
+    <div class="form-actions">
+      {liveState && (
+        <a class="btn btn-secondary" href={`/live/${matchId}`} target="_blank" rel="noopener">
+          Public live page
+        </a>
+      )}
+      <a class="btn btn-secondary" href={`/admin/matches/${matchId}`}>
+        Back to match
+      </a>
+    </div>
+  </div>
+
+  {match.status === "completed" ? (
+    <p class="empty-state">
+      This match is completed. <a href={`/admin/matches/${matchId}/stats`}>Open the box score</a> or{" "}
+      <a href={`/admin/matches/${matchId}`}>edit the match</a>.
+    </p>
+  ) : match.status !== "scheduled" ? (
+    <p class="empty-state">
+      This match is {match.status}; only scheduled matches can go live.{" "}
+      <a href={`/admin/matches/${matchId}`}>Back to match</a>.
+    </p>
+  ) : !liveState || !snapshot ? (
+    <section class="panel stack" aria-labelledby="start-live-heading">
+      <h2 id="start-live-heading">Start live match</h2>
+      <p>
+        Start the live console when the match kicks off. You can record goals, assists, and cards
+        from the touchline; the public live page updates automatically.
+      </p>
+      <p class="hint">
+        The live score starts at 0–0. Standings and season stats include this match only after you
+        finish it.
+      </p>
+      <form class="form-actions" method="post" data-confirm="Start the live match at 0–0?">
+        <input type="hidden" name="_action" value="start" />
+        <button class="btn btn-primary" type="submit">
+          Start live match
+        </button>
+        <a class="btn btn-secondary" href={`/admin/matches/${matchId}`}>
+          Cancel
+        </a>
+      </form>
+    </section>
+  ) : (
+    <div class="stack-lg">
+      <section class="panel live-scoreboard" aria-label="Live score">
+        <div class="live-team">{match.home_team_name}</div>
+        <div class="live-score">
+          {liveState.home_score}–{liveState.away_score}
+        </div>
+        <div class="live-team">{match.away_team_name}</div>
+        <div class="live-meta">
+          <span class="badge badge-accent">Live</span>
+          <span class="hint">Started {liveState.started_at.slice(11, 16)} UTC</span>
+        </div>
+      </section>
+
+      <div class="stack-lg">
+        {sides.map((side) => (
+          <section class="panel stack" aria-labelledby={`event-heading-${side.key}`}>
+            <h2 id={`event-heading-${side.key}`}>Add event — {side.teamName}</h2>
+            <form class="admin-form" method="post">
+              <input type="hidden" name="_action" value="add_event" />
+              <input type="hidden" name="team_id" value={String(side.teamId)} />
+              <div class="form-grid">
+                <div class="field">
+                  <label for={`event_type_${side.key}`}>Event</label>
+                  <select class="form-control" id={`event_type_${side.key}`} name="event_type">
+                    <option value="goal">Goal</option>
+                    <option value="yellow_card">Yellow card</option>
+                    <option value="red_card">Red card</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for={`minute_${side.key}`}>Minute</label>
+                  <input
+                    class="form-control compact-number"
+                    id={`minute_${side.key}`}
+                    name="minute"
+                    type="number"
+                    min="1"
+                    max="150"
+                    step="1"
+                    required
+                    value={currentMinute}
+                  />
+                </div>
+                <div class="field">
+                  <label for={`player_${side.key}`}>Player</label>
+                  <select class="form-control" id={`player_${side.key}`} name="player_id">
+                    <option value="">Team event (no player)</option>
+                    {side.players.map((player) => (
+                      <option value={String(player.id)}>
+                        {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
+                        {player.name}
+                        {player.position ? ` (${player.position})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for={`assist_${side.key}`}>Assist (goals only)</label>
+                  <select class="form-control" id={`assist_${side.key}`} name="assist_player_id">
+                    <option value="">No assist</option>
+                    {side.players.map((player) => (
+                      <option value={String(player.id)}>
+                        {player.shirtNumber !== null ? `${player.shirtNumber} · ` : ""}
+                        {player.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {side.players.length === 0 && (
+                <p class="hint">
+                  No players are on this team's roster; you can still record team-only events.{" "}
+                  <a href={`/admin/rosters?season=${match.season_id}&team=${side.teamId}`}>
+                    Manage roster
+                  </a>
+                </p>
+              )}
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">
+                  Add event
+                </button>
+              </div>
+            </form>
+          </section>
+        ))}
+      </div>
+
+      <section class="panel stack" aria-labelledby="live-timeline-heading">
+        <h2 id="live-timeline-heading">Event timeline</h2>
+        {snapshot.events.length === 0 ? (
+          <p class="hint">No events recorded yet.</p>
+        ) : (
+          <ol class="live-timeline">
+            {snapshot.events.map((event) => (
+              <li class="timeline-event">
+                <span class="timeline-minute">{event.minute}'</span>
+                <span class="timeline-body">
+                  <strong>{getLiveEventLabel(event)}</strong> — {event.teamName} ·{" "}
+                  {describeEvent(event)}
+                </span>
+                <form
+                  class="inline-form"
+                  method="post"
+                  data-confirm="Remove this event and reverse its score and stats?"
+                >
+                  <input type="hidden" name="_action" value="undo_event" />
+                  <input type="hidden" name="event_id" value={String(event.id)} />
+                  <button class="btn btn-danger btn-small" type="submit">
+                    Undo
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section class="panel stack" aria-labelledby="finish-live-heading">
+        <h2 id="finish-live-heading">Finish match</h2>
+        <p class="hint">
+          Finishing copies the live score into the match, marks it completed, and updates standings
+          and season stats. Record minutes, starts, and goalkeeper stats on the box score page.
+        </p>
+        <div class="form-actions">
+          <form
+            class="inline-form"
+            method="post"
+            data-confirm="Finish the match at this score and mark it completed?"
+          >
+            <input type="hidden" name="_action" value="finish" />
+            <button class="btn btn-primary" type="submit">
+              Finish match
+            </button>
+          </form>
+          <form
+            class="inline-form"
+            method="post"
+            data-confirm="Cancel the live session and remove all live events and live stats?"
+          >
+            <input type="hidden" name="_action" value="cancel" />
+            <button class="btn btn-danger" type="submit">
+              Cancel live session
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+  )}
+  <script>
+    import "../../../../scripts/confirm-forms";
+  </script>
+</AdminLayout>

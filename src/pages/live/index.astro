@@ -1,0 +1,34 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { env } from "cloudflare:workers";
+import { listLiveMatchSummaries } from "../../lib/live";
+
+const liveMatches = await listLiveMatchSummaries(env.DB);
+const liveCount = liveMatches.length;
+---
+
+<BaseLayout title="Live" active="live" description="Live matchday scores and events.">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Live matchday</h1>
+      <p>Matches currently in progress.</p>
+    </div>
+  </div>
+
+  {liveCount === 0 ? (
+    <p class="empty-state">
+      No matches are live right now. <a href="/fixtures">Browse fixtures and results</a>.
+    </p>
+  ) : (
+    <div class="stack">
+      {liveMatches.map((match) => (
+        <a class="action-tile" href={`/live/${match.id}`}>
+          <strong>
+            {match.homeTeamName} {match.homeScore}–{match.awayScore} {match.awayTeamName}
+          </strong>
+          <span>{match.competitionName} · Live · open match centre</span>
+        </a>
+      ))}
+    </div>
+  )}
+</BaseLayout>

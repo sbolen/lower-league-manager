@@ -209,6 +209,41 @@ when new failures are recorded.
 | `succeeded`    | 0/1                                                |
 | `attempted_at` | Attempt timestamp                                  |
 
+### `match_live_state`
+
+Added in `0003_live_matchday.sql`. One row exists per in-progress match; its presence marks the
+match as live on admin and public pages. While a match is live, `matches.status` remains `scheduled`
+and scores stay `NULL`, so standings and season stats ignore it until it is finished.
+
+| Column                     | Notes                                                     |
+| -------------------------- | --------------------------------------------------------- |
+| `match_id`                 | Primary key; references `matches(id)` with cascade delete |
+| `home_score`, `away_score` | Current live goals, non-negative integers (default 0)     |
+| `started_at`, `updated_at` | Live session timestamps                                   |
+
+Finishing a live match copies the live scores into `matches`, sets `status = 'completed'`, and
+deletes the `match_live_state` row. Cancelling deletes the live row, its events, and its live
+player stats.
+
+### `match_events`
+
+Manual matchday timeline for live matches, added in `0003_live_matchday.sql`.
+
+| Column              | Notes                                                                            |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `id`                | Primary key                                                                      |
+| `match_id`          | References `matches(id)`; cascade delete                                         |
+| `team_id`           | References `teams(id)`; a trigger enforces that the team is playing in the match |
+| `player_id`         | Optional reference to `players(id)`; `NULL` for team-only events                 |
+| `related_player_id` | Optional assist provider for goal events (different from scorer)                 |
+| `event_type`        | `goal`, `yellow_card`, or `red_card`                                             |
+| `minute`            | 0–150                                                                            |
+| `created_at`        | Entry timestamp                                                                  |
+
+Recording a goal updates the live score and the scorer's/assister's `player_match_stats` row in the
+same D1 batch; cards update the player's yellow/red card totals. Events remain as the match timeline
+after the match is finished.
+
 ## Entity relationships
 
 - A **season** has many **competitions**; each competition has many **competition teams** entries

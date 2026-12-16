@@ -78,6 +78,11 @@ const statsCountRow = await dbFirst<{ count: number }>(
   matchId,
 );
 const statsCount = statsCountRow?.count ?? 0;
+const liveState = await dbFirst<{ home_score: number; away_score: number }>(
+  db,
+  "SELECT home_score, away_score FROM match_live_state WHERE match_id = ?",
+  matchId,
+);
 
 function valuesFromMatch(row: MatchRow): MatchFormValues {
   return {
@@ -114,6 +119,16 @@ if (Astro.request.method === "POST") {
     const homeTeamId = Number(values.home_team_id);
     const awayTeamId = Number(values.away_team_id);
 
+    if (
+      liveState &&
+      (values.status !== match.status ||
+        homeTeamId !== match.home_team_id ||
+        awayTeamId !== match.away_team_id)
+    ) {
+      errors.push(
+        "This match is live. Finish or cancel the live session from the live console before changing its teams or status.",
+      );
+    }
     if (
       statsCount > 0 &&
       (homeTeamId !== match.home_team_id || awayTeamId !== match.away_team_id)
@@ -213,6 +228,11 @@ if (Astro.request.method === "POST") {
       </p>
     </div>
     <div class="form-actions">
+      {liveState && (
+        <a class="btn btn-primary" href={`/admin/matches/${match.id}/live`}>
+          Open live console
+        </a>
+      )}
       {match.status === "completed" && (
         <a class="btn btn-primary" href={`/admin/matches/${match.id}/stats`}>
           {statsCount > 0 ? "Edit box score" : "Enter box score"}
@@ -234,6 +254,34 @@ if (Astro.request.method === "POST") {
         errors={errors}
         submitLabel="Save match"
       />
+    </section>
+
+    <section class="panel stack" aria-labelledby="live-match-heading">
+      <h2 id="live-match-heading">Live matchday</h2>
+      {liveState ? (
+        <p>
+          <span class="badge badge-accent">Live</span> Current score:{" "}
+          <strong>
+            {liveState.home_score}–{liveState.away_score}
+          </strong>
+          . Record goals, assists, and cards from the live console; finish the match there to
+          publish the result.
+        </p>
+      ) : match.status === "scheduled" ? (
+        <p class="hint">
+          At kickoff, open the live console to record goals, assists, and cards. Supporters see the
+          live score and timeline on the public live page.
+        </p>
+      ) : (
+        <p class="hint">Live matchday entry is available for scheduled matches.</p>
+      )}
+      {(match.status === "scheduled" || liveState) && (
+        <div class="form-actions">
+          <a class="btn btn-secondary" href={`/admin/matches/${match.id}/live`}>
+            {liveState ? "Open live console" : "Start live match"}
+          </a>
+        </div>
+      )}
     </section>
 
     <section class="panel" aria-labelledby="match-stats-heading">

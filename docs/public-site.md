@@ -6,18 +6,20 @@ tables with click-to-sort column headings.
 
 ## Routes
 
-| Route             | Description                                                                |
-| ----------------- | -------------------------------------------------------------------------- |
-| `/`               | Home page with a current-season snapshot and links to every public section |
-| `/table`          | Sortable league table with configurable columns                            |
-| `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup           |
-| `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters |
-| `/teams`          | All teams with short names, home venues, and season competitions           |
-| `/teams/[slug]`   | Team profile: details, squad roster, and fixtures/results                  |
-| `/players`        | Season squad rosters and the active player directory                       |
-| `/players/[slug]` | Public player profile and squad history                                    |
-| `/player-stats`   | Per-season player statistics table                                         |
-| `/team-stats`     | Team season table and completed match results                              |
+| Route             | Description                                                                 |
+| ----------------- | --------------------------------------------------------------------------- |
+| `/`               | Home page with live-match banner, current-season snapshot, and public links |
+| `/live`           | List of matches currently in progress                                       |
+| `/live/[id]`      | Live match centre with auto-refreshing score and event timeline             |
+| `/table`          | Sortable league table with configurable columns                             |
+| `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup            |
+| `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters  |
+| `/teams`          | All teams with short names, home venues, and season competitions            |
+| `/teams/[slug]`   | Team profile: details, squad roster, and fixtures/results                   |
+| `/players`        | Season squad rosters and the active player directory                        |
+| `/players/[slug]` | Public player profile and squad history                                     |
+| `/player-stats`   | Per-season player statistics table                                          |
+| `/team-stats`     | Team season table and completed match results                               |
 
 Season and competition selection uses query parameters with public slugs, for example:
 
@@ -56,12 +58,13 @@ pairing with a deployment timezone is planned for later.
 
 Same-origin JSON endpoints expose the same derived data and accept the same query parameters:
 
-| Endpoint                   | Response                                                             |
-| -------------------------- | -------------------------------------------------------------------- |
-| `/api/public/standings`    | Season, competition, scoring values, and `standings` rows            |
-| `/api/public/player-stats` | Season, competition, and aggregated `players` rows                   |
-| `/api/public/team-stats`   | Season, competition, `teams` standings rows, and completed `results` |
-| `/api/public/fixtures`     | Season, applied team/opponent filters, and `matches` rows            |
+| Endpoint                        | Response                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `/api/public/standings`         | Season, competition, scoring values, and `standings` rows                    |
+| `/api/public/player-stats`      | Season, competition, and aggregated `players` rows                           |
+| `/api/public/team-stats`        | Season, competition, `teams` standings rows, and completed `results`         |
+| `/api/public/fixtures`          | Season, applied team/opponent filters, and `matches` rows                    |
+| `/api/public/matches/[id]/live` | Live/completed match snapshot: score, status, teams, and events (`no-store`) |
 
 Responses use `cache-control: public, max-age=60`; missing season/competition data returns `404`
 with an `error` message. Add `?season=<slug>&competition=<slug>` (or `?team=<slug>&opponent=<slug>`
@@ -71,6 +74,18 @@ CSV variants of these datasets are available at `/api/public/standings.csv`,
 `/api/public/fixtures.csv`, `/api/public/player-stats.csv`, and `/api/public/team-stats.csv` with
 the same query parameters, and the public tables/fixtures pages include **Export CSV** links.
 Admin-only exports live under `/admin/export`; see [export.md](./export.md).
+
+## Live matchday
+
+While an admin runs the live console, the match has a `match_live_state` row. The home page shows a
+**Live now** banner, `/live` lists in-progress matches, and the fixture table shows **Live 1–0** with
+a link to `/live/[id]`. The live match page server-renders the current score and timeline, then
+polls `/api/public/matches/[id]/live` every 12 seconds (also on tab focus) and updates the score,
+status, and event timeline without a full reload.
+
+Live matches do not affect league tables or season statistics until the admin finishes the match,
+which marks it `completed` and copies the final score into the match record. Completed matches keep
+their event timeline on the same page.
 
 ## Privacy and content rules
 

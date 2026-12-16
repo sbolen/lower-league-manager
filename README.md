@@ -127,9 +127,10 @@ formulas, inputs, and test coverage.
 ### Public site
 
 Public pages live at `/table` (sortable, configurable-column league table), `/fixtures` (season
-fixture calendar with team/opponent filters and `/fixtures.ics` subscription feed), `/teams`,
-`/teams/[slug]`, `/players`, `/players/[slug]`, `/player-stats`, and `/team-stats`. Data is
-server-rendered from D1; client-side JavaScript only enhances tables with click-to-sort headings.
+fixture calendar with team/opponent filters and `/fixtures.ics` subscription feed), `/live` and
+`/live/[id]` (auto-refreshing live matchday score and event timeline), `/teams`, `/teams/[slug]`,
+`/players`, `/players/[slug]`, `/player-stats`, and `/team-stats`. Data is server-rendered from D1;
+client-side JavaScript only enhances tables with click-to-sort headings and live match polling.
 Same-origin JSON endpoints are available under `/api/public/` (`standings`, `player-stats`,
 `team-stats`, `fixtures`). CSV exports are available from the public pages, admin **Export** page,
 and `/api/public/...csv` endpoints — see [docs/export.md](./docs/export.md). See
@@ -139,7 +140,9 @@ details.
 ### Admin
 
 Visit `/admin` to sign in and manage seasons, competitions/divisions, venues, teams, players,
-rosters, fixtures, results, and player box scores. The admin area uses a single admin password plus
+rosters, fixtures, results, and player box scores. Scheduled matches also have a mobile-friendly
+live console for recording goals, assists, cards, and a timeline during the game; finishing it
+publishes the result to standings and season stats. The admin area uses a single admin password plus
 signed, D1-backed sessions.
 
 For local development, generate a password hash and session secret and save them in `.dev.vars`

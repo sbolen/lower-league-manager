@@ -45,6 +45,7 @@ const match: PublicMatch = {
   homeTeamSlug: "riverside-athletic",
   awayTeamName: "Harbor City",
   awayTeamSlug: "harbor-city",
+  live: null,
 };
 
 const playerRow: PlayerStatsViewRow = {
@@ -97,6 +98,20 @@ describe("CSV table builders", () => {
     );
     expect(lines[2]).toBe(
       "2,4th Division,,2026-09-12T18:00:00,scheduled,Riverside Athletic,Harbor City,,,",
+    );
+
+    const live: PublicMatch = {
+      ...match,
+      status: "scheduled",
+      homeScore: null,
+      awayScore: null,
+      live: { homeScore: 1, awayScore: 0, startedAt: "2026-09-12T18:00:00.000Z" },
+    };
+    const liveLine = fixturesToCsv([live])
+      .replace(/^\uFEFF/, "")
+      .split("\r\n")[1];
+    expect(liveLine).toBe(
+      "1,4th Division,1,2026-09-12T18:00:00,live,Riverside Athletic,Harbor City,1,0,Riverside Park",
     );
   });
 

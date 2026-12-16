@@ -51,6 +51,11 @@ export interface PublicMatch extends MatchInput {
   homeTeamSlug: string;
   awayTeamName: string;
   awayTeamSlug: string;
+  live: {
+    homeScore: number;
+    awayScore: number;
+    startedAt: string;
+  } | null;
 }
 
 export interface PublicContext {
@@ -143,6 +148,10 @@ interface MatchRow {
   home_team_slug: string;
   away_team_name: string;
   away_team_slug: string;
+  live_match_id: number | null;
+  live_home_score: number | null;
+  live_away_score: number | null;
+  live_started_at: string | null;
 }
 
 const MATCH_SELECT = `
@@ -151,15 +160,26 @@ const MATCH_SELECT = `
     m.matchweek, m.home_team_id, m.away_team_id, m.home_score, m.away_score, m.status,
     m.kickoff_at, v.name AS venue_name,
     ht.name AS home_team_name, ht.slug AS home_team_slug,
-    at.name AS away_team_name, at.slug AS away_team_slug
+    at.name AS away_team_name, at.slug AS away_team_slug,
+    ls.match_id AS live_match_id, ls.home_score AS live_home_score,
+    ls.away_score AS live_away_score, ls.started_at AS live_started_at
   FROM matches m
   JOIN competitions c ON c.id = m.competition_id
   JOIN teams ht ON ht.id = m.home_team_id
   JOIN teams at ON at.id = m.away_team_id
   LEFT JOIN venues v ON v.id = m.venue_id
+  LEFT JOIN match_live_state ls ON ls.match_id = m.id
 `;
 
 function mapMatchRow(row: MatchRow): PublicMatch {
+  const live =
+    row.live_match_id !== null && row.live_home_score !== null && row.live_away_score !== null
+      ? {
+          homeScore: row.live_home_score,
+          awayScore: row.live_away_score,
+          startedAt: row.live_started_at ?? "",
+        }
+      : null;
   return {
     id: row.id,
     competitionId: row.competition_id,
@@ -177,6 +197,7 @@ function mapMatchRow(row: MatchRow): PublicMatch {
     homeTeamSlug: row.home_team_slug,
     awayTeamName: row.away_team_name,
     awayTeamSlug: row.away_team_slug,
+    live,
   };
 }
 
@@ -204,8 +225,11 @@ export function getMatchStatusLabel(match: Pick<PublicMatch, "status">): string 
 }
 
 export function formatMatchScore(
-  match: Pick<PublicMatch, "status" | "homeScore" | "awayScore">,
+  match: Pick<PublicMatch, "status" | "homeScore" | "awayScore" | "live">,
 ): string {
+  if (match.live) {
+    return `Live ${match.live.homeScore}–${match.live.awayScore}`;
+  }
   if (match.status === "completed" && match.homeScore !== null && match.awayScore !== null) {
     return `${match.homeScore}–${match.awayScore}`;
   }

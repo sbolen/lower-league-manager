@@ -142,17 +142,23 @@ const matches = await dbAll<{
   season_name: string;
   home_team_name: string;
   away_team_name: string;
+  live_match_id: number | null;
+  live_home_score: number | null;
+  live_away_score: number | null;
 }>(
   db,
   `SELECT
      m.id, m.kickoff_at, m.status, m.home_score, m.away_score, m.matchweek,
      c.name AS competition_name, s.name AS season_name,
-     ht.name AS home_team_name, at.name AS away_team_name
+     ht.name AS home_team_name, at.name AS away_team_name,
+     ls.match_id AS live_match_id, ls.home_score AS live_home_score,
+     ls.away_score AS live_away_score
    FROM matches m
    JOIN competitions c ON c.id = m.competition_id
    JOIN seasons s ON s.id = c.season_id
    JOIN teams ht ON ht.id = m.home_team_id
    JOIN teams at ON at.id = m.away_team_id
+   LEFT JOIN match_live_state ls ON ls.match_id = m.id
    ${activeSeasonFilter !== null ? "WHERE c.season_id = ?" : ""}
    ORDER BY m.kickoff_at DESC, m.id DESC`,
   ...(activeSeasonFilter !== null ? [activeSeasonFilter] : []),
@@ -246,16 +252,36 @@ const canCreateFixture = competitions.length > 0 && teams.length >= 2;
                     </a>
                   </td>
                   <td>
-                    {match.status === "completed" &&
-                    match.home_score !== null &&
-                    match.away_score !== null
-                      ? `${match.home_score}–${match.away_score}`
-                      : match.status}
+                    {match.live_match_id !== null &&
+                    match.live_home_score !== null &&
+                    match.live_away_score !== null ? (
+                      <>
+                        <span class="badge badge-accent">Live</span> {match.live_home_score}–
+                        {match.live_away_score}
+                      </>
+                    ) : match.status === "completed" &&
+                      match.home_score !== null &&
+                      match.away_score !== null ? (
+                      `${match.home_score}–${match.away_score}`
+                    ) : (
+                      match.status
+                    )}
                   </td>
                   <td class="actions">
                     <a class="btn btn-secondary btn-small" href={`/admin/matches/${match.id}`}>
                       Edit
                     </a>
+                    {match.live_match_id !== null && (
+                      <>
+                        {" "}
+                        <a
+                          class="btn btn-primary btn-small"
+                          href={`/admin/matches/${match.id}/live`}
+                        >
+                          Live console
+                        </a>
+                      </>
+                    )}
                     {match.status === "completed" && (
                       <>
                         {" "}
