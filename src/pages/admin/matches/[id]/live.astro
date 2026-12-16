@@ -4,12 +4,17 @@ import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../../lib/admin";
 import { dbFirst } from "../../../../lib/db";
 import {
+  formatEventMinute,
   getLiveEventLabel,
   getMatchLiveSnapshot,
   listLiveSquadPlayers,
   type LiveEventView,
 } from "../../../../lib/live";
-import { formatKickoff, parsePositiveInteger } from "../../../../lib/validation";
+import {
+  formatKickoff,
+  parseNonNegativeInteger,
+  parsePositiveInteger,
+} from "../../../../lib/validation";
 
 const db = env.DB;
 const matchId = parsePositiveInteger(Astro.params.id ?? "");
@@ -203,6 +208,8 @@ if (Astro.request.method === "POST") {
     const teamId = parsePositiveInteger(teamIdRaw);
     const minuteRaw = String(form.get("minute") ?? "").trim();
     const minute = parsePositiveInteger(minuteRaw);
+    const stoppageRaw = String(form.get("stoppage_minute") ?? "").trim();
+    const stoppageMinute = stoppageRaw ? parseNonNegativeInteger(stoppageRaw) : 0;
     const playerIdRaw = String(form.get("player_id") ?? "").trim();
     const assistIdRaw = String(form.get("assist_player_id") ?? "").trim();
     const playerId = playerIdRaw ? parsePositiveInteger(playerIdRaw) : null;
@@ -223,6 +230,14 @@ if (Astro.request.method === "POST") {
     if (minute === null || minute < 1 || minute > 150) {
       return Astro.redirect(
         adminRedirectUrl(liveConsoleUrl, { error: "Enter a minute between 1 and 150." }),
+        303,
+      );
+    }
+    if (stoppageMinute === null || stoppageMinute > 30) {
+      return Astro.redirect(
+        adminRedirectUrl(liveConsoleUrl, {
+          error: "Stoppage time must be a whole number between 0 and 30.",
+        }),
         303,
       );
     }
@@ -280,10 +295,11 @@ if (Astro.request.method === "POST") {
     const statements = [
       db
         .prepare(
-          `INSERT INTO match_events (match_id, team_id, player_id, related_player_id, event_type, minute)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO match_events
+             (match_id, team_id, player_id, related_player_id, event_type, minute, stoppage_minute)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(matchId, teamId, playerId, assistId, eventType, minute),
+        .bind(matchId, teamId, playerId, assistId, eventType, minute, stoppageMinute),
     ];
     if (eventType === "goal") {
       if (teamId === match.home_team_id) {
@@ -569,6 +585,19 @@ function describeEvent(event: LiveEventView): string {
                   />
                 </div>
                 <div class="field">
+                  <label for={`stoppage_${side.key}`}>Stoppage (optional)</label>
+                  <input
+                    class="form-control compact-number"
+                    id={`stoppage_${side.key}`}
+                    name="stoppage_minute"
+                    type="number"
+                    min="0"
+                    max="30"
+                    step="1"
+                    placeholder="0"
+                  />
+                </div>
+                <div class="field">
                   <label for={`player_${side.key}`}>Player</label>
                   <select class="form-control" id={`player_${side.key}`} name="player_id">
                     <option value="">Team event (no player)</option>
@@ -620,7 +649,9 @@ function describeEvent(event: LiveEventView): string {
           <ol class="live-timeline">
             {snapshot.events.map((event) => (
               <li class="timeline-event">
-                <span class="timeline-minute">{event.minute}'</span>
+                <span class="timeline-minute">
+                  {formatEventMinute(event.minute, event.stoppageMinute)}
+                </span>
                 <span class="timeline-body">
                   <strong>{getLiveEventLabel(event)}</strong> — {event.teamName} ·{" "}
                   {describeEvent(event)}

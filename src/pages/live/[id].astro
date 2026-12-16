@@ -1,7 +1,12 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { env } from "cloudflare:workers";
-import { getLiveEventLabel, getMatchLiveSnapshot, type LiveEventView } from "../../lib/live";
+import {
+  formatEventMinute,
+  getLiveEventLabel,
+  getMatchLiveSnapshot,
+  type LiveEventView,
+} from "../../lib/live";
 import { formatKickoff, parsePositiveInteger } from "../../lib/validation";
 
 const matchId = parsePositiveInteger(Astro.params.id ?? "");
@@ -101,7 +106,9 @@ function eventText(event: LiveEventView): string {
           ) : (
             snapshot.events.map((event) => (
               <li class="timeline-event">
-                <span class="timeline-minute">{event.minute}'</span>
+                <span class="timeline-minute">
+                  {formatEventMinute(event.minute, event.stoppageMinute)}
+                </span>
                 <span class="timeline-body">
                   <strong>{getLiveEventLabel(event)}</strong>
                   <span>

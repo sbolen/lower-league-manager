@@ -1,6 +1,7 @@
 interface LiveEvent {
   id: number;
   minute: number;
+  stoppageMinute: number;
   teamName: string;
   eventType: "goal" | "yellow_card" | "red_card";
   playerName: string | null;
@@ -48,7 +49,7 @@ function renderTimeline(timeline: HTMLElement, events: LiveEvent[]): void {
 
     const minute = document.createElement("span");
     minute.className = "timeline-minute";
-    minute.textContent = `${event.minute}'`;
+    minute.textContent = `${event.minute}${event.stoppageMinute > 0 ? `+${event.stoppageMinute}` : ""}'`;
 
     const body = document.createElement("span");
     body.className = "timeline-body";
@@ -88,7 +89,7 @@ if (root) {
         return;
       }
       const snapshot = (await response.json()) as LiveSnapshot;
-      const version = `${snapshot.status}|${snapshot.homeScore}|${snapshot.awayScore}|${snapshot.updatedAt}|${snapshot.events.map((event) => `${event.id}:${event.minute}`).join(",")}`;
+      const version = `${snapshot.status}|${snapshot.homeScore}|${snapshot.awayScore}|${snapshot.updatedAt}|${snapshot.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(",")}`;
       if (version === lastVersion) {
         return;
       }

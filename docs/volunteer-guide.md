@@ -145,6 +145,8 @@ The live console is designed for a phone or tablet at the touchline.
 2. For each event, use the **Add event** panel for the relevant team:
    - **Event** — Goal, Yellow card, or Red card.
    - **Minute** — defaults to the current elapsed match minute; change it if needed.
+   - **Stoppage (optional)** — enter added time for events such as `90+3'` by setting Minute to 90 and
+     Stoppage to 3.
    - **Player** — pick the player from that team's season roster, or leave **Team event (no player)**
      if the player isn't in your rosters (useful for opponent goals/cards).
    - **Assist (goals only)** — optional; pick a different player from the same team.

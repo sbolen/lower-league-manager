@@ -6,6 +6,7 @@ export type LiveMatchStatus = "scheduled" | "live" | "completed" | "postponed" |
 export interface LiveEventView {
   id: number;
   minute: number;
+  stoppageMinute: number;
   teamId: number;
   teamName: string;
   teamSlug: string;
@@ -56,6 +57,10 @@ export interface LiveSquadPlayer {
   name: string;
   position: string | null;
   shirtNumber: number | null;
+}
+
+export function formatEventMinute(minute: number, stoppageMinute = 0): string {
+  return `${minute}${stoppageMinute > 0 ? `+${stoppageMinute}` : ""}'`;
 }
 
 export function getLiveEventLabel(event: Pick<LiveEventView, "eventType">): string {
@@ -127,6 +132,7 @@ export async function getMatchLiveSnapshot(
   const eventRows = await dbAll<{
     id: number;
     minute: number;
+    stoppage_minute: number;
     team_id: number;
     team_name: string;
     team_slug: string;
@@ -142,7 +148,7 @@ export async function getMatchLiveSnapshot(
   }>(
     db,
     `SELECT
-       e.id, e.minute, e.team_id, t.name AS team_name, t.slug AS team_slug, e.event_type,
+       e.id, e.minute, e.stoppage_minute, e.team_id, t.name AS team_name, t.slug AS team_slug, e.event_type,
        p.display_name AS player_display_name, p.first_name AS player_first_name,
        p.last_name AS player_last_name, p.slug AS player_slug,
        rp.display_name AS assist_display_name, rp.first_name AS assist_first_name,
@@ -152,7 +158,7 @@ export async function getMatchLiveSnapshot(
      LEFT JOIN players p ON p.id = e.player_id
      LEFT JOIN players rp ON rp.id = e.related_player_id
      WHERE e.match_id = ?
-     ORDER BY e.minute ASC, e.id ASC`,
+     ORDER BY e.minute ASC, e.stoppage_minute ASC, e.id ASC`,
     matchId,
   );
 
@@ -160,6 +166,7 @@ export async function getMatchLiveSnapshot(
   const events: LiveEventView[] = eventRows.map((row) => ({
     id: row.id,
     minute: row.minute,
+    stoppageMinute: row.stoppage_minute ?? 0,
     teamId: row.team_id,
     teamName: row.team_name,
     teamSlug: row.team_slug,
