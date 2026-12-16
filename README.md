@@ -48,9 +48,10 @@ npm run dev
 Apply the schema to your local D1 database before starting the dev server. Migrations are
 idempotent — re-running `npm run db:migrate:local` applies only new migration files.
 
-Open the URL printed by `npm run dev` (by default `http://localhost:4321`). The home page is a
-placeholder for the public site; `GET /api/health` checks that the Worker can reach the D1 binding
-and returns `{"status":"ok","database":"ok"}` when everything is wired up.
+Open the URL printed by `npm run dev` (by default `http://localhost:4321`). The public site includes
+the home page, league table, fixture calendar, teams, players, player stats, and team stats;
+`GET /api/health` checks that the Worker can reach the D1 binding and returns
+`{"status":"ok","database":"ok"}` when everything is wired up.
 
 ### Scripts
 
@@ -118,6 +119,16 @@ scores — no precomputed standings tables. The engine supports configurable poi
 configurable tiebreaker order (goal difference, goals scored, head-to-head, wins, fewest losses,
 fair play), recent form, and player/team season totals. See [docs/stats.md](./docs/stats.md) for the
 formulas, inputs, and test coverage.
+
+### Public site
+
+Public pages live at `/table` (sortable, configurable-column league table), `/fixtures` (season
+fixture calendar with team/opponent filters and `/fixtures.ics` subscription feed), `/teams`,
+`/teams/[slug]`, `/players`, `/players/[slug]`, `/player-stats`, and `/team-stats`. Data is
+server-rendered from D1; client-side JavaScript only enhances tables with click-to-sort headings.
+Same-origin JSON endpoints are available under `/api/public/` (`standings`, `player-stats`,
+`team-stats`, `fixtures`). See [docs/public-site.md](./docs/public-site.md) for routes, filters,
+privacy rules, and endpoint details.
 
 ### Admin
 
@@ -187,8 +198,8 @@ will be documented as the project matures.
 - [x] **Milestone 3** — Admin authentication and admin flow for managing seasons, divisions, venues,
       teams, players, rosters, fixtures, results, and player box scores.
 - [x] **Milestone 4** — Standings and stat aggregation with unit tests.
-- [ ] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, and the sortable
-      League Table.
+- [x] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, the sortable
+      configurable-column League Table, and the filterable Fixture Calendar with ICS feed.
 - [ ] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
 - [ ] **Milestone 7** — Deployment and volunteer data-entry documentation.
 

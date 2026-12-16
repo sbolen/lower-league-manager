@@ -1,0 +1,77 @@
+# Public site
+
+Public pages are server-rendered from D1 through `src/lib/public-data.ts` and the pure stats engine
+in `src/lib/stats/`. They work without client-side JavaScript; the only browser script enhances
+tables with click-to-sort column headings.
+
+## Routes
+
+| Route             | Description                                                                |
+| ----------------- | -------------------------------------------------------------------------- |
+| `/`               | Home page with a current-season snapshot and links to every public section |
+| `/table`          | Sortable league table with configurable columns                            |
+| `/fixtures`       | Season fixture calendar, filterable by team and opponent/matchup           |
+| `/fixtures.ics`   | Calendar subscription feed (ICS) for the same season/team/opponent filters |
+| `/teams`          | All teams with short names, home venues, and season competitions           |
+| `/teams/[slug]`   | Team profile: details, squad roster, and fixtures/results                  |
+| `/players`        | Season squad rosters and the active player directory                       |
+| `/players/[slug]` | Public player profile and squad history                                    |
+| `/player-stats`   | Per-season player statistics table                                         |
+| `/team-stats`     | Team season table and completed match results                              |
+
+Season and competition selection uses query parameters with public slugs, for example:
+
+```text
+/table?season=2026-fall&competition=4th-division
+```
+
+When omitted, pages default to the current season (or the most recent season) and the first
+league competition in that season, falling back to the first competition if no league exists.
+
+## League table
+
+- Standings are calculated by `calculateStandings` from completed results and the season's scoring
+  and tiebreaker configuration. No standings are stored.
+- Columns can be shown or hidden with the "Choose columns" form on `/table`. The selection is
+  encoded in the URL as `columns_submitted=1` plus repeated `columns=<key>` parameters.
+- Column headings are buttons with `aria-sort` state and sort the rendered rows client-side without
+  reloading the page. The script is in `src/scripts/table-sort.ts` and is loaded by
+  `BaseLayout.astro`.
+
+## Fixtures and calendar feed
+
+`/fixtures` lists every match in the selected season with kickoff time, competition, home and away
+teams, score/status, and venue. Filters:
+
+- `season` — season slug
+- `team` — team slug: matches involving that team
+- `opponent` — team slug: when combined with `team`, only matches between the two teams; when used
+  alone, matches involving that opponent
+
+The "Subscribe to calendar (.ics)" link points to `/fixtures.ics` with the same filters. The feed
+emits one 2-hour VEVENT per match using the stored local kickoff time as a floating calendar time;
+pairing with a deployment timezone is planned for later.
+
+## Public JSON endpoints
+
+Same-origin JSON endpoints expose the same derived data and accept the same query parameters:
+
+| Endpoint                   | Response                                                             |
+| -------------------------- | -------------------------------------------------------------------- |
+| `/api/public/standings`    | Season, competition, scoring values, and `standings` rows            |
+| `/api/public/player-stats` | Season, competition, and aggregated `players` rows                   |
+| `/api/public/team-stats`   | Season, competition, `teams` standings rows, and completed `results` |
+| `/api/public/fixtures`     | Season, applied team/opponent filters, and `matches` rows            |
+
+Responses use `cache-control: public, max-age=60`; missing season/competition data returns `404`
+with an `error` message. Add `?season=<slug>&competition=<slug>` (or `?team=<slug>&opponent=<slug>`
+for fixtures) to select a context.
+
+## Privacy and content rules
+
+- Only active players (`is_active = 1`) appear in public player lists, profiles, and rosters.
+- A player's `photo_url` is only exposed when `photo_consent = 1`; otherwise the public profile
+  returns `null` for the photo.
+- Public pages never expose admin notes, private operational fields, or admin-only routes.
+- All displays are club-agnostic; club identities come only from data entered in the deployment's
+  database.

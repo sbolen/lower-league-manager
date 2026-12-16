@@ -1,71 +1,172 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { env } from "cloudflare:workers";
+import { getStandingsForCompetition, resolvePublicContext } from "../lib/public-data";
 
-export const prerender = true;
+export const prerender = false;
+
+const db = env.DB;
+const context = await resolvePublicContext(db, Astro.url);
+const standings =
+  context.season && context.competition
+    ? await getStandingsForCompetition(db, context.season, context.competition)
+    : [];
+const topRows = standings.slice(0, 5);
+const seasonQuery =
+  context.season && context.competition
+    ? `?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    : "";
 
 const features = [
   {
-    title: "Players",
-    description: "Squad rosters and individual player profiles.",
-  },
-  {
-    title: "Player stats",
-    description: "Season totals derived automatically from match box scores.",
-  },
-  {
-    title: "Teams",
-    description: "Club profiles plus the opponents in each division.",
-  },
-  {
-    title: "Team stats",
-    description: "Season records, form, and match results.",
-  },
-  {
     title: "League table",
+    href: `/table${seasonQuery}`,
     description:
-      "Standings calculated from entered results with configurable tiebreakers and sortable columns.",
+      "Standings calculated from entered results with configurable tiebreakers and click-to-sort columns.",
   },
   {
     title: "Fixture calendar",
-    description: "A filterable season calendar with a subscribable feed.",
+    href: "/fixtures",
+    description: "All matches in a season, filterable by team and matchup, with a calendar feed.",
+  },
+  {
+    title: "Teams",
+    href: "/teams",
+    description: "Club profiles, home venues, squads, and every opponent in the division.",
+  },
+  {
+    title: "Players",
+    href: "/players",
+    description: "Squad rosters and public player profiles.",
+  },
+  {
+    title: "Player stats",
+    href: "/player-stats",
+    description: "Per-season appearances, minutes, goals, assists, cards, and goalkeeper totals.",
+  },
+  {
+    title: "Team stats",
+    href: "/team-stats",
+    description: "Team-level season records, goals, form, and match results.",
   },
 ];
 ---
 
-<BaseLayout>
+<BaseLayout active="home">
   <section class="hero" aria-labelledby="hero-heading">
-    <p class="eyebrow">Open-source football league toolkit</p>
     <h1 id="hero-heading">Run your league on your own data.</h1>
     <p class="lead">
       Lower League Manager gives amateur football clubs and leagues a simple way to record matches,
       calculate standings and player statistics, and publish them on a fast, mobile-friendly
       website.
     </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href={`/table${seasonQuery}`}>
+        View the league table
+      </a>
+      <a class="btn btn-secondary" href="/fixtures">
+        Browse fixtures
+      </a>
+    </div>
   </section>
+
+  {context.season && context.competition && (
+    <section class="section" aria-labelledby="snapshot-heading">
+      <div class="section-heading">
+        <h2 id="snapshot-heading">{context.competition.name} snapshot</h2>
+        <p>
+          {context.season.name} ·{" "}
+          {context.competition.kind === "league"
+            ? "League division"
+            : context.competition.kind === "cup"
+              ? "Cup"
+              : "Friendly"}
+        </p>
+      </div>
+      {topRows.length === 0 ? (
+        <p class="empty-state section-body">No teams are entered in this competition yet.</p>
+      ) : (
+        <div class="stack section-body">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="numeric">
+                    #
+                  </th>
+                  <th scope="col">Team</th>
+                  <th scope="col" class="numeric">
+                    P
+                  </th>
+                  <th scope="col" class="numeric">
+                    GD
+                  </th>
+                  <th scope="col" class="numeric">
+                    Pts
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {topRows.map((row) => (
+                  <tr>
+                    <td class="numeric">{row.position}</td>
+                    <td>
+                      {row.teamSlug ? (
+                        <a href={`/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}>
+                          {row.teamName}
+                        </a>
+                      ) : (
+                        row.teamName
+                      )}
+                    </td>
+                    <td class="numeric">{row.played}</td>
+                    <td class="numeric">
+                      {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
+                    </td>
+                    <td class="numeric">
+                      <strong>{row.points}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">
+            <a href={`/table${seasonQuery}`}>View the full league table</a> ·{" "}
+            <a href={`/team-stats${seasonQuery}`}>Team stats</a> ·{" "}
+            <a href={`/player-stats${seasonQuery}`}>Player stats</a>
+          </p>
+        </div>
+      )}
+    </section>
+  )}
 
   <section class="section" aria-labelledby="features-heading">
     <div class="section-heading">
-      <h2 id="features-heading">Built for volunteers</h2>
+      <h2 id="features-heading">Explore the league</h2>
       <p>
-        Every number starts with manual data entry. No external score providers, paid feeds, or
-        spreadsheets required.
+        Every table and statistic starts with results and box scores entered by volunteers. No
+        external score providers, paid feeds, or spreadsheets are required.
       </p>
     </div>
     <ul class="feature-grid">
       {features.map((feature) => (
         <li class="feature-card">
-          <h3>{feature.title}</h3>
+          <h3>
+            <a href={feature.href}>{feature.title}</a>
+          </h3>
           <p>{feature.description}</p>
         </li>
       ))}
     </ul>
   </section>
 
-  <section class="callout" aria-labelledby="status-heading">
-    <h2 id="status-heading">Project status</h2>
+  <section class="callout" aria-labelledby="data-heading">
+    <h2 id="data-heading">How the data gets here</h2>
     <p>
-      The foundation is in place: Astro on Cloudflare Workers with a D1 database binding and
-      automated checks. Admin tools, the stats engine, and public pages are on the way.
+      Tables, form, and season stats are calculated automatically from entered match results and
+      player box scores. Volunteers manage the league from a simple admin area — no third-party
+      score feeds are used.
     </p>
   </section>
 </BaseLayout>
