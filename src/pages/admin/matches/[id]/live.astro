@@ -587,7 +587,9 @@ const currentMinute = Number.isNaN(startedMs)
       </section>
 
       <section class="panel stack" aria-labelledby="add-event-heading">
-        <h2 id="add-event-heading">Add Event</h2>
+        <h2 id="add-event-heading" class="event-add-heading">
+          Add Match Event
+        </h2>
         <div class="event-add-grid">
           {sides.map((side) => (
             <section class="event-add-column" aria-labelledby={`event-heading-${side.key}`}>
