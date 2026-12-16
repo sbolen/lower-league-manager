@@ -1,0 +1,170 @@
+# Lower League Manager
+
+An open-source, MIT-licensed toolkit for amateur football clubs and leagues to publish and
+maintain their own data. Everything is built around **manual data entry** — no ESPN, SportsPress,
+API-Football, or other third-party feeds are required or assumed.
+
+Lower League Manager is a standalone project, designed so any club or league can self-host it.
+Nothing in the application is specific to one club.
+
+## What it will do
+
+- **Players** — squad rosters and player profiles.
+- **Player stats** — per-season statistics derived from match box scores and events.
+- **Teams** — team profiles, including division opponents.
+- **Team stats** — season records and match results.
+- **League table** — standings calculated from entered results, with configurable tiebreakers and
+  client-side sortable columns.
+- **Fixture calendar** — a filterable season calendar and subscribable feed.
+
+Volunteers will manage seasons, competitions/divisions, teams, players, venues, fixtures, and
+results from a simple admin area. Results and box scores automatically feed the standings and
+season aggregates.
+
+## Stack
+
+- [Astro](https://astro.build/) 7 with on-demand rendering
+- [Cloudflare Workers](https://workers.cloudflare.com/) with static assets, configured through
+  `cloudflare.config.ts` and the [`cf` CLI](https://developers.cloudflare.com/cf/)
+- [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) for data storage
+- TypeScript, [Vitest](https://vitest.dev/), and [Prettier](https://prettier.io/)
+
+## Requirements
+
+- Node.js 26 is recommended (see `.nvmrc`). The supported versions are Node 22.23.4+, 24.22+, or
+  26.12+.
+- npm
+- A Cloudflare account is only needed when you deploy; local development runs entirely on your
+  machine using the Workers runtime.
+
+## Getting started
+
+```sh
+npm install
+npm run dev
+```
+
+Open the URL printed by `npm run dev` (by default `http://localhost:4321`). The home page is a
+placeholder for the public site; `GET /api/health` checks that the Worker can reach the D1 binding
+and returns `{"status":"ok","database":"ok"}` when everything is wired up.
+
+### Scripts
+
+| Command                | Purpose                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `npm run dev`          | Start the local dev server with Workers runtime + local D1. |
+| `npm run build`        | Build the Worker and static assets for Cloudflare.          |
+| `npm run preview`      | Preview the production build locally.                       |
+| `npm run deploy`       | Build and deploy to Cloudflare (requires `cf auth login`).  |
+| `npm run typecheck`    | Generate Worker binding types and run `astro check`.        |
+| `npm test`             | Run unit tests once.                                        |
+| `npm run test:watch`   | Run unit tests in watch mode.                               |
+| `npm run format`       | Format the project with Prettier.                           |
+| `npm run format:check` | Check formatting without changing files.                    |
+| `npm run check`        | Run typecheck, formatting check, and tests (used by CI).    |
+
+### Configuration
+
+Worker settings and bindings live in [`cloudflare.config.ts`](./cloudflare.config.ts):
+
+```ts
+export default defineConfig({
+  worker: {
+    name: "lower-league-manager",
+    compatibilityDate: "2026-12-16",
+    env: {
+      DB: bindings.d1({ name: "lower-league-manager-db" }),
+    },
+    observability: { enabled: true },
+  },
+});
+```
+
+- To rename the Worker for your own deployment, change `worker.name`.
+- The D1 binding is named `DB`. Because it declares only a database `name`, `cf deploy` provisions
+  the database automatically if it does not exist. To use an existing database, add its `id` to the
+  binding.
+- Local D1 state is stored under `.cloudflare/state/` and is not committed.
+- Do not put secrets in `cloudflare.config.ts`. Secrets and local development variables belong in
+  `.dev.vars` / `.dev.vars.*` (ignored by git) or in Cloudflare secrets.
+
+### Deploying
+
+```sh
+npx cf auth login
+npm run deploy
+```
+
+To validate a production build without uploading anything or signing in, run:
+
+```sh
+npx cf deploy --dry-run
+```
+
+The [`cf` CLI](https://developers.cloudflare.com/cf/) is installed as a project dev dependency, so
+`npx cf` and the npm scripts always use the pinned version. GitHub Actions runs type checks,
+formatting checks, tests, and a build on every pull request (see
+`.github/workflows/ci.yml`). Deployment credentials are not included in CI yet; deployment setup
+will be documented as the project matures.
+
+## Project structure
+
+```text
+.
+├── .github/workflows/ci.yml   # CI checks
+├── migrations/                # D1 migrations (added in Milestone 2)
+├── public/                    # Static assets copied as-is (favicon, etc.)
+├── src/
+│   ├── layouts/               # Shared page layouts
+│   ├── lib/                   # Pure TypeScript helpers (stats engine to come)
+│   ├── pages/                 # Routes; `api/` holds JSON endpoints
+│   └── styles/                # Global CSS
+├── astro.config.mjs           # Astro + Cloudflare adapter configuration
+├── cloudflare.config.ts       # Worker name, bindings, compatibility date
+└── vitest.config.ts           # Unit test configuration
+```
+
+## Roadmap
+
+- [x] **Milestone 1** — Scaffold the project, MIT LICENSE, README, and basic CI/checks.
+- [ ] **Milestone 2** — Database schema and migrations for seasons, competitions/divisions, teams,
+      players, venues, fixtures/results, player match stats, and team match stats.
+- [ ] **Milestone 3** — Admin flow for creating a season/division and entering teams, players,
+      fixtures, and results.
+- [ ] **Milestone 4** — Standings and stat aggregation with unit tests.
+- [ ] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, and the sortable
+      League Table.
+- [ ] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
+- [ ] **Milestone 7** — Deployment and volunteer data-entry documentation.
+
+### Planned defaults
+
+These decisions guide the implementation; they are documented here so contributors know what the
+finished toolkit should do:
+
+- **Scope:** one deployment per club or league, supporting multiple seasons, competitions or
+  divisions, and opponent teams. No club-specific hard-coding.
+- **Scoring:** 3 points for a win, 1 for a draw, 0 for a loss.
+- **Tiebreakers:** configurable per season. The default order is points → goal difference → goals
+  scored → head-to-head points → head-to-head goal difference → wins.
+- **Player stats:** appearances, starts, minutes, goals, assists, yellow cards, red cards, clean
+  sheets and goals conceded (goalkeepers).
+- **Team stats:** played, won, drawn, lost, goals for, goals against, goal difference, points, clean
+  sheets, and recent form.
+- **Admin authentication:** a single admin password hash stored as a secret, with sessions in D1
+  and a signed, HttpOnly cookie.
+- **Public profiles:** text profiles are public; photos are optional, off by default, and require
+  an admin to confirm consent before publishing.
+
+## Licensing and club content
+
+The source code in this repository is available under the [MIT License](./LICENSE). Copyright (c)
+2026 Stephen Bolen.
+
+The MIT License covers the software, not your club's data or identity. Club-specific content — club
+names, crests, branding, photos, player personal data, and private operational data — remains the
+property of the club and should not be committed to the open-source repository. Obtain consent
+before publishing player photos or personal details, especially for youth players. Use the
+fictional sample data for demos, docs, and tests.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution and licensing guidelines.

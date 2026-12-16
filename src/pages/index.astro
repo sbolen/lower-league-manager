@@ -1,0 +1,71 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+export const prerender = true;
+
+const features = [
+  {
+    title: "Players",
+    description: "Squad rosters and individual player profiles.",
+  },
+  {
+    title: "Player stats",
+    description: "Season totals derived automatically from match box scores.",
+  },
+  {
+    title: "Teams",
+    description: "Club profiles plus the opponents in each division.",
+  },
+  {
+    title: "Team stats",
+    description: "Season records, form, and match results.",
+  },
+  {
+    title: "League table",
+    description:
+      "Standings calculated from entered results with configurable tiebreakers and sortable columns.",
+  },
+  {
+    title: "Fixture calendar",
+    description: "A filterable season calendar with a subscribable feed.",
+  },
+];
+---
+
+<BaseLayout>
+  <section class="hero" aria-labelledby="hero-heading">
+    <p class="eyebrow">Open-source football league toolkit</p>
+    <h1 id="hero-heading">Run your league on your own data.</h1>
+    <p class="lead">
+      Lower League Manager gives amateur football clubs and leagues a simple way to record matches,
+      calculate standings and player statistics, and publish them on a fast, mobile-friendly
+      website.
+    </p>
+  </section>
+
+  <section class="section" aria-labelledby="features-heading">
+    <div class="section-heading">
+      <h2 id="features-heading">Built for volunteers</h2>
+      <p>
+        Every number starts with manual data entry. No external score providers, paid feeds, or
+        spreadsheets required.
+      </p>
+    </div>
+    <ul class="feature-grid">
+      {features.map((feature) => (
+        <li class="feature-card">
+          <h3>{feature.title}</h3>
+          <p>{feature.description}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="callout" aria-labelledby="status-heading">
+    <h2 id="status-heading">Project status</h2>
+    <p>
+      The foundation is in place: Astro on Cloudflare Workers with a D1 database binding and
+      automated checks. Admin tools, the stats engine, and public pages are on the way.
+    </p>
+  </section>
+</BaseLayout>

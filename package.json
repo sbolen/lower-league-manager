@@ -1,0 +1,36 @@
+{
+  "name": "lower-league-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An open-source toolkit for amateur football clubs and leagues to publish and maintain their own data.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.0 || >=26.12.0"
+  },
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "preview": "astro preview",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && astro check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run format:check && npm test"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "astro": "^7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
