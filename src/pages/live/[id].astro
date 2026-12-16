@@ -24,6 +24,27 @@ const statusLabels: Record<string, string> = {
 const timelineItems = snapshot
   ? buildEventTimeline(snapshot.events, snapshot.homeTeamId, snapshot.awayTeamId)
   : [];
+
+function liveSnapshotVersion(value: NonNullable<typeof snapshot>): string {
+  return [
+    value.status,
+    value.homeScore ?? "",
+    value.awayScore ?? "",
+    value.updatedAt,
+    value.homeCrestUrl ?? "",
+    value.awayCrestUrl ?? "",
+    value.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(","),
+  ].join("|");
+}
+
+function liveStateKey(value: NonNullable<typeof snapshot>): string {
+  return [
+    value.status,
+    value.homeScore ?? "",
+    value.awayScore ?? "",
+    value.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(","),
+  ].join("|");
+}
 ---
 
 <BaseLayout
@@ -48,7 +69,21 @@ const timelineItems = snapshot
       </p>
     </>
   ) : (
-    <div class="stack-lg" data-live-match data-match-id={snapshot.id}>
+    <div
+      class="stack-lg"
+      data-live-match
+      data-match-id={snapshot.id}
+      data-live-version={liveSnapshotVersion(snapshot)}
+      data-live-state-key={liveStateKey(snapshot)}
+      data-live-status={snapshot.status}
+    >
+      <div
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-live-announcement
+      ></div>
       <div class="page-header">
         <div>
           <h1 class="page-title">Match Center</h1>
@@ -120,7 +155,7 @@ const timelineItems = snapshot
           ) : (
             timelineItems.map((item) =>
               item.kind === "divider" ? (
-                <li class="event-divider" role="separator">
+                <li class="event-divider">
                   <span class="event-divider-label">{item.label}</span>
                 </li>
               ) : (
@@ -164,7 +199,9 @@ const timelineItems = snapshot
           )}
         </ol>
         <p class="hint" data-live-updated>
-          Updates automatically every 12 seconds.
+          {snapshot.status === "completed" || snapshot.status === "cancelled"
+            ? "Final score · no live updates."
+            : "Updates automatically every 12 seconds."}
         </p>
       </section>
 

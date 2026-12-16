@@ -13,6 +13,8 @@ interface LiveSnapshot {
   status: "scheduled" | "live" | "completed" | "postponed" | "cancelled";
   homeTeamId: number;
   awayTeamId: number;
+  homeTeamName: string;
+  awayTeamName: string;
   homeCrestUrl: string | null;
   awayCrestUrl: string | null;
   homeScore: number | null;
@@ -20,6 +22,14 @@ interface LiveSnapshot {
   updatedAt: string;
   events: TimelineEventInput[];
 }
+
+const eventTypeLabels: Record<TimelineEventType, string> = {
+  goal: "Goal",
+  penalty_scored: "Penalty scored",
+  penalty_saved: "Penalty saved",
+  yellow_card: "Yellow card",
+  red_card: "Red card",
+};
 
 function syncCrest(container: HTMLElement | null, url: string | null): void {
   if (!container) {
@@ -114,7 +124,6 @@ function renderTimeline(timeline: HTMLElement, items: TimelineItem[]): void {
     if (item.kind === "divider") {
       const divider = document.createElement("li");
       divider.className = "event-divider";
-      divider.setAttribute("role", "separator");
       const label = document.createElement("span");
       label.className = "event-divider-label";
       label.textContent = item.label;
@@ -172,10 +181,52 @@ if (root) {
   const statusElement = root.querySelector<HTMLElement>("[data-live-status]");
   const timelineElement = root.querySelector<HTMLElement>("[data-live-timeline]");
   const updatedElement = root.querySelector<HTMLElement>("[data-live-updated]");
+  const announcementElement = root.querySelector<HTMLElement>("[data-live-announcement]");
   const homeTeamElement = root.querySelector<HTMLElement>('[data-live-team="home"]');
   const awayTeamElement = root.querySelector<HTMLElement>('[data-live-team="away"]');
-  let lastVersion = "";
+  let lastVersion = root.dataset.liveVersion ?? "";
+  let lastAnnouncedState = root.dataset.liveStateKey ?? "";
   let timer: number | undefined;
+  const isTerminalStatus = (status: LiveSnapshot["status"]): boolean =>
+    status === "completed" || status === "cancelled";
+  const stopPolling = (): void => {
+    if (timer !== undefined) {
+      window.clearInterval(timer);
+      timer = undefined;
+    }
+  };
+
+  const announceChange = (snapshot: LiveSnapshot): void => {
+    if (!announcementElement) {
+      return;
+    }
+    const stateKey = [
+      snapshot.status,
+      snapshot.homeScore ?? "",
+      snapshot.awayScore ?? "",
+      snapshot.events
+        .map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`)
+        .join(","),
+    ].join("|");
+    if (stateKey === lastAnnouncedState) {
+      return;
+    }
+    lastAnnouncedState = stateKey;
+    const scoreText =
+      snapshot.homeScore === null || snapshot.awayScore === null
+        ? "no score"
+        : `${snapshot.homeScore} to ${snapshot.awayScore}`;
+    let message = `${statusLabels[snapshot.status] ?? snapshot.status}: ${snapshot.homeTeamName} ${scoreText}, ${snapshot.awayTeamName}.`;
+    const latestEvent = snapshot.events[snapshot.events.length - 1];
+    if (latestEvent) {
+      const minute = `${latestEvent.minute}${latestEvent.stoppageMinute > 0 ? `+${latestEvent.stoppageMinute}` : ""}'`;
+      const subject = latestEvent.playerName
+        ? `${latestEvent.playerName}, ${latestEvent.teamName}`
+        : latestEvent.teamName;
+      message += ` Latest event: ${eventTypeLabels[latestEvent.eventType]} at ${minute} for ${subject}.`;
+    }
+    announcementElement.textContent = message;
+  };
 
   const refresh = async () => {
     try {
@@ -187,6 +238,9 @@ if (root) {
         return;
       }
       const snapshot = (await response.json()) as LiveSnapshot;
+      if (isTerminalStatus(snapshot.status)) {
+        stopPolling();
+      }
       const version = `${snapshot.status}|${snapshot.homeScore}|${snapshot.awayScore}|${snapshot.updatedAt}|${snapshot.homeCrestUrl ?? ""}|${snapshot.awayCrestUrl ?? ""}|${snapshot.events.map((event) => `${event.id}:${event.minute}:${event.stoppageMinute}`).join(",")}`;
       if (version === lastVersion) {
         return;
@@ -212,26 +266,26 @@ if (root) {
         );
       }
       if (updatedElement) {
-        updatedElement.textContent = `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString(
-          [],
-          {
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        )} · refreshes automatically every 12 seconds`;
+        const isFinal = isTerminalStatus(snapshot.status);
+        updatedElement.textContent = isFinal
+          ? `Final · updated ${new Date(snapshot.updatedAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}`
+          : `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })} · refreshes automatically every 12 seconds`;
       }
-      if (snapshot.status === "completed" || snapshot.status === "cancelled") {
-        if (timer !== undefined) {
-          window.clearInterval(timer);
-          timer = undefined;
-        }
-      }
+      announceChange(snapshot);
     } catch {
       // Keep the current view; the next poll will retry.
     }
   };
 
-  timer = window.setInterval(refresh, 12_000);
+  if (!isTerminalStatus((root.dataset.liveStatus ?? "live") as LiveSnapshot["status"])) {
+    timer = window.setInterval(refresh, 12_000);
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       void refresh();

@@ -34,6 +34,11 @@ const error = Astro.url.searchParams.get("error");
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{pageTitle(`${title} · Admin`)}</title>
+    <script is:inline>
+      document.documentElement.dataset.adminNav = window.matchMedia("(max-width: 48rem)").matches
+        ? "collapsed"
+        : "open";
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#main">
@@ -41,12 +46,12 @@ const error = Astro.url.searchParams.get("error");
     </a>
     <header class="site-header">
       <div class="container admin-header-inner">
-        <a class="brand" href="/admin" aria-label={`${SITE.name} admin home`}>
+        <a class="brand" href="/admin">
           <img src="/favicon.svg" width="32" height="32" alt="" />
           <span>{SITE.name}</span>
           <span class="badge">Admin</span>
         </a>
-        <nav class="admin-nav" aria-label="Admin sections">
+        <nav class="admin-nav" id="admin-nav" aria-label="Admin sections">
           <ul class="admin-nav-list">
             {navItems.map((item) => (
               <li>
@@ -61,11 +66,22 @@ const error = Astro.url.searchParams.get("error");
             ))}
           </ul>
         </nav>
-        <form class="logout-form" method="post" action="/admin/logout">
-          <button class="btn btn-secondary btn-small" type="submit">
-            Sign out
+        <div class="admin-header-actions">
+          <button
+            class="btn btn-secondary btn-small admin-nav-toggle"
+            type="button"
+            aria-controls="admin-nav"
+            aria-expanded="false"
+            data-admin-nav-toggle
+          >
+            Menu
           </button>
-        </form>
+          <form class="logout-form" method="post" action="/admin/logout">
+            <button class="btn btn-secondary btn-small" type="submit">
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
     </header>
     <main id="main">
@@ -87,5 +103,28 @@ const error = Astro.url.searchParams.get("error");
         <p>Released under the MIT License.</p>
       </div>
     </footer>
+    <script>
+      const rootElement = document.documentElement;
+      const toggle = document.querySelector<HTMLButtonElement>("[data-admin-nav-toggle]");
+      const nav = document.querySelector<HTMLElement>("#admin-nav");
+      if (toggle && nav) {
+        const mobileQuery = window.matchMedia("(max-width: 48rem)");
+        const syncToggle = () => {
+          const open = rootElement.dataset.adminNav === "open";
+          toggle.setAttribute("aria-expanded", String(open));
+        };
+        const setOpen = (open: boolean) => {
+          rootElement.dataset.adminNav = open ? "open" : "collapsed";
+          syncToggle();
+        };
+        setOpen(!mobileQuery.matches);
+        toggle.addEventListener("click", () => {
+          setOpen(rootElement.dataset.adminNav !== "open");
+        });
+        mobileQuery.addEventListener("change", (event) => {
+          setOpen(!event.matches);
+        });
+      }
+    </script>
   </body>
 </html>

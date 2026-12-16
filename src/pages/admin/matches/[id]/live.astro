@@ -214,6 +214,11 @@ if (Astro.request.method === "POST") {
     const eventType = String(form.get("event_type") ?? "");
     const teamIdRaw = String(form.get("team_id") ?? "");
     const teamId = parsePositiveInteger(teamIdRaw);
+    const eventSideKey =
+      teamId === match.home_team_id ? "home" : teamId === match.away_team_id ? "away" : null;
+    const eventAnchor = eventSideKey ? `#add-event-${eventSideKey}` : "#add-event-heading";
+    const eventRedirect = (message: { notice?: string; error?: string }) =>
+      Astro.redirect(`${adminRedirectUrl(liveConsoleUrl, message)}${eventAnchor}`, 303);
     const minuteRaw = String(form.get("minute") ?? "").trim();
     const minute = parsePositiveInteger(minuteRaw);
     const stoppageRaw = String(form.get("stoppage_minute") ?? "").trim();
@@ -226,10 +231,7 @@ if (Astro.request.method === "POST") {
     if (
       !["goal", "penalty_scored", "penalty_saved", "yellow_card", "red_card"].includes(eventType)
     ) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Choose an event type." }),
-        303,
-      );
+      return eventRedirect({ error: "Choose an event type." });
     }
     if (teamId === null || (teamId !== match.home_team_id && teamId !== match.away_team_id)) {
       return Astro.redirect(
@@ -238,70 +240,43 @@ if (Astro.request.method === "POST") {
       );
     }
     if (minute === null || minute < 1 || minute > 150) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Enter a minute between 1 and 150." }),
-        303,
-      );
+      return eventRedirect({ error: "Enter a minute between 1 and 150." });
     }
     if (stoppageMinute === null || stoppageMinute > 30) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, {
-          error: "Stoppage time must be a whole number between 0 and 30.",
-        }),
-        303,
-      );
+      return eventRedirect({
+        error: "Stoppage time must be a whole number between 0 and 30.",
+      });
     }
     if (playerIdRaw && playerId === null) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Choose a valid player." }),
-        303,
-      );
+      return eventRedirect({ error: "Choose a valid player." });
     }
     if (assistIdRaw && assistId === null) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Choose a valid assist player." }),
-        303,
-      );
+      return eventRedirect({ error: "Choose a valid assist player." });
     }
     if (assistId !== null && eventType !== "goal") {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, {
-          error: "Assists can only be added to regular goals.",
-        }),
-        303,
-      );
+      return eventRedirect({
+        error: "Assists can only be added to regular goals.",
+      });
     }
     if (assistId !== null && playerId === null) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Choose a scorer before adding an assist." }),
-        303,
-      );
+      return eventRedirect({ error: "Choose a scorer before adding an assist." });
     }
     if (playerId !== null && assistId !== null && playerId === assistId) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, {
-          error: "The assist must be a different player from the scorer.",
-        }),
-        303,
-      );
+      return eventRedirect({
+        error: "The assist must be a different player from the scorer.",
+      });
     }
 
     const roster = await listLiveSquadPlayers(db, match.season_id, teamId);
     const rosterIds = new Set(roster.map((player) => player.id));
     if (playerId !== null && !rosterIds.has(playerId)) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, {
-          error:
-            "Choose a player from that team's roster, or leave the player blank for a team event.",
-        }),
-        303,
-      );
+      return eventRedirect({
+        error:
+          "Choose a player from that team's roster, or leave the player blank for a team event.",
+      });
     }
     if (assistId !== null && !rosterIds.has(assistId)) {
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Choose an assist from that team's roster." }),
-        303,
-      );
+      return eventRedirect({ error: "Choose an assist from that team's roster." });
     }
 
     const statements = [
@@ -359,18 +334,12 @@ if (Astro.request.method === "POST") {
 
     try {
       await db.batch(statements);
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, {
-          notice: `${getLiveEventLabel({ eventType: eventType as "goal" | "penalty_scored" | "penalty_saved" | "yellow_card" | "red_card" })} recorded.`,
-        }),
-        303,
-      );
+      return eventRedirect({
+        notice: `${getLiveEventLabel({ eventType: eventType as "goal" | "penalty_scored" | "penalty_saved" | "yellow_card" | "red_card" })} recorded.`,
+      });
     } catch (error) {
       console.error("Failed to record live event", error);
-      return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Could not record the event. Try again." }),
-        303,
-      );
+      return eventRedirect({ error: "Could not record the event. Try again." });
     }
   }
 
@@ -383,7 +352,10 @@ if (Astro.request.method === "POST") {
     }
     const eventId = parsePositiveInteger(String(form.get("event_id") ?? ""));
     if (eventId === null) {
-      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { error: "Event not found." }), 303);
+      return Astro.redirect(
+        `${adminRedirectUrl(liveConsoleUrl, { error: "Event not found." })}#live-timeline`,
+        303,
+      );
     }
     const event = await dbFirst<{
       id: number;
@@ -398,7 +370,10 @@ if (Astro.request.method === "POST") {
       matchId,
     );
     if (!event) {
-      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { error: "Event not found." }), 303);
+      return Astro.redirect(
+        `${adminRedirectUrl(liveConsoleUrl, { error: "Event not found." })}#live-timeline`,
+        303,
+      );
     }
 
     const statements: D1PreparedStatement[] = [
@@ -468,11 +443,14 @@ if (Astro.request.method === "POST") {
     }
     try {
       await db.batch(statements);
-      return Astro.redirect(adminRedirectUrl(liveConsoleUrl, { notice: "Event removed." }), 303);
+      return Astro.redirect(
+        `${adminRedirectUrl(liveConsoleUrl, { notice: "Event removed." })}#live-timeline`,
+        303,
+      );
     } catch (error) {
       console.error("Failed to undo live event", error);
       return Astro.redirect(
-        adminRedirectUrl(liveConsoleUrl, { error: "Could not remove the event. Try again." }),
+        `${adminRedirectUrl(liveConsoleUrl, { error: "Could not remove the event. Try again." })}#live-timeline`,
         303,
       );
     }
@@ -563,7 +541,7 @@ const currentMinute = Number.isNaN(startedMs)
       </form>
     </section>
   ) : (
-    <div class="stack-lg">
+    <div class="stack-lg live-console-stack">
       <section class="panel live-scoreboard" aria-label="Live score">
         <div class="live-team">
           {homeCrestUrl && (
@@ -592,7 +570,11 @@ const currentMinute = Number.isNaN(startedMs)
         </h2>
         <div class="event-add-grid">
           {sides.map((side) => (
-            <section class="event-add-column" aria-labelledby={`event-heading-${side.key}`}>
+            <section
+              class="event-add-column"
+              id={`add-event-${side.key}`}
+              aria-labelledby={`event-heading-${side.key}`}
+            >
               <h3 class="event-add-team" id={`event-heading-${side.key}`}>
                 <span class="event-add-side">{side.sideLabel}</span>
                 <span>{side.teamName}</span>
@@ -683,7 +665,7 @@ const currentMinute = Number.isNaN(startedMs)
         </div>
       </section>
 
-      <section class="panel stack" aria-labelledby="live-timeline-heading">
+      <section class="panel stack" id="live-timeline" aria-labelledby="live-timeline-heading">
         <h2 id="live-timeline-heading">Event timeline</h2>
         {snapshot.events.length === 0 ? (
           <p class="hint">No events recorded yet.</p>
@@ -735,7 +717,7 @@ const currentMinute = Number.isNaN(startedMs)
         )}
       </section>
 
-      <section class="panel stack" aria-labelledby="finish-live-heading">
+      <section class="panel stack live-finish-panel" aria-labelledby="finish-live-heading">
         <h2 id="finish-live-heading">Finish match</h2>
         <p class="hint">
           Finishing copies the live score into the match, marks it completed, and updates standings
@@ -764,6 +746,32 @@ const currentMinute = Number.isNaN(startedMs)
           </form>
         </div>
       </section>
+
+      <div class="live-console-actions" role="group" aria-label="Live match actions">
+        <span class="live-console-actions-score">
+          {liveState.home_score}–{liveState.away_score} <span class="hint">Live</span>
+        </span>
+        <form
+          class="inline-form"
+          method="post"
+          data-confirm="Finish the match at this score and mark it completed?"
+        >
+          <input type="hidden" name="_action" value="finish" />
+          <button class="btn btn-primary btn-small" type="submit">
+            Finish match
+          </button>
+        </form>
+        <form
+          class="inline-form"
+          method="post"
+          data-confirm="Cancel the live session and remove all live events and live stats?"
+        >
+          <input type="hidden" name="_action" value="cancel" />
+          <button class="btn btn-danger btn-small" type="submit">
+            Cancel
+          </button>
+        </form>
+      </div>
     </div>
   )}
   <script>

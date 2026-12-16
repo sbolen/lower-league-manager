@@ -295,8 +295,55 @@ h1 {
   color: var(--color-accent);
 }
 
-.logout-form {
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-left: auto;
+}
+
+.admin-nav-toggle {
+  display: none;
+}
+
+.logout-form {
+  margin: 0;
+}
+
+@media (max-width: 48rem) {
+  .admin-header-inner .brand {
+    gap: 0.5rem;
+    font-size: 0.95rem;
+  }
+
+  .admin-header-inner .brand img {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .admin-nav-toggle {
+    display: inline-flex;
+  }
+
+  .admin-nav {
+    display: none;
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  html[data-admin-nav="open"] .admin-nav {
+    display: block;
+  }
+
+  .admin-nav-list {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+
+  .nav-link {
+    min-height: 2.75rem;
+  }
 }
 
 .page-header {
@@ -323,12 +370,19 @@ h1 {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
 .stack-lg {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
+}
+
+.stack > *,
+.stack-lg > * {
+  min-width: 0;
 }
 
 .form-grid {
@@ -583,6 +637,7 @@ input[type="checkbox"] {
 }
 
 .table-wrap {
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
@@ -949,6 +1004,42 @@ input[type="file"].form-control {
   align-items: center;
   gap: 0.75rem 1rem;
   text-align: center;
+}
+
+.live-console-actions {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .live-console-stack {
+    padding-bottom: 4.5rem;
+  }
+
+  .live-finish-panel .form-actions {
+    display: none;
+  }
+
+  .live-console-actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: 0 -2px 8px rgb(0 0 0 / 8%);
+  }
+
+  .live-console-actions-score {
+    margin-right: auto;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .live-team {
