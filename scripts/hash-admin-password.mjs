@@ -21,6 +21,8 @@ const hash = pbkdf2Sync(password, salt, ITERATIONS, KEY_LENGTH, "sha256");
 const encoded = `pbkdf2_sha256$${ITERATIONS}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
 const sessionSecret = randomBytes(32).toString("base64url");
 
-console.log("# Add these lines to .dev.vars (local) or set them as Worker secrets (production).");
+console.log(
+  "# Save these lines in .dev.vars (local) or .secrets (production). Never commit either file.",
+);
 console.log(`ADMIN_PASSWORD_HASH="${encoded}"`);
 console.log(`SESSION_SECRET="${sessionSecret}"`);

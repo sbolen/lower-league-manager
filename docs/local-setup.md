@@ -109,8 +109,8 @@ npm run build   # production Worker build
 - **Site identity:** edit `src/lib/site.ts` (`SITE.name` and `SITE.description`) and replace
   `public/favicon.svg` with your own mark if desired.
 - **Worker/database names:** edit `cloudflare.config.ts` (`worker.name` and the D1 database `name`)
-  before deploying to your own Cloudflare account. See [README](../README.md) for deployment steps
-  and [database.md](./database.md) for remote migration notes.
+  before deploying to your own Cloudflare account. See [deployment.md](./deployment.md) for
+  deployment steps and [database.md](./database.md) for remote migration notes.
 - **Club content:** keep real crests, photos, personal details, and private operational data out of
   the open-source repository. They belong in your deployment's data, not in git.
 - **Sample data:** remove or replace the sample league before entering real data, or start from a

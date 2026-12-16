@@ -157,29 +157,35 @@ consent before a photo URL can be saved.
 
 ### Deploying
 
+Deployment targets Cloudflare Workers + D1 with the pinned `cf` CLI. The short version:
+
 ```sh
 npx cf auth login
-npm run deploy
+npx cf d1 create --name lower-league-manager-db   # copy the ID into cloudflare.config.ts
+node scripts/hash-admin-password.mjs "choose-a-production-password" > .secrets
+npx cf d1 migrations apply <DATABASE_ID>
+npx cf deploy --secrets-file .secrets
 ```
 
-To validate a production build without uploading anything or signing in, run:
+The production secrets (`ADMIN_PASSWORD_HASH` and `SESSION_SECRET`) are attached from a gitignored
+`.secrets` file, and remote migrations must be applied to the D1 database before the public pages
+work. To validate a production build without uploading anything or signing in, run
+`npx cf deploy --dry-run`.
 
-```sh
-npx cf deploy --dry-run
-```
+See [docs/deployment.md](./docs/deployment.md) for the complete deployment, secret, database,
+custom-domain, update, and troubleshooting guide. GitHub Actions runs type checks, formatting
+checks, tests, and a build on every pull request (see `.github/workflows/ci.yml`); it does not deploy
+automatically.
 
-The [`cf` CLI](https://developers.cloudflare.com/cf/) is installed as a project dev dependency, so
-`npx cf` and the npm scripts always use the pinned version. GitHub Actions runs type checks,
-formatting checks, tests, and a build on every pull request (see
-`.github/workflows/ci.yml`). Deployment credentials are not included in CI yet; deployment setup
-will be documented as the project matures.
+For day-to-day data entry instructions to hand to volunteers, see
+[docs/volunteer-guide.md](./docs/volunteer-guide.md).
 
 ## Project structure
 
 ```text
 .
 ├── .github/workflows/ci.yml   # CI checks
-├── docs/                      # Database reference and workflow docs
+├── docs/                      # Setup, deployment, volunteer, database, and public-site docs
 ├── migrations/                # D1 SQL migrations
 ├── public/                    # Static assets copied as-is (favicon, etc.)
 ├── scripts/                   # Local tooling (migration helper)
@@ -205,7 +211,7 @@ will be documented as the project matures.
 - [x] **Milestone 5** — Public pages for Players, Player Stats, Teams, Team Stats, the sortable
       configurable-column League Table, and the filterable Fixture Calendar with ICS feed.
 - [x] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
-- [ ] **Milestone 7** — Deployment and volunteer data-entry documentation.
+- [x] **Milestone 7** — Deployment and volunteer data-entry documentation.
 
 ### Planned defaults
 

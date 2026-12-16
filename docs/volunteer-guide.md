@@ -1,0 +1,175 @@
+# Volunteer admin guide
+
+This guide is for club volunteers who keep Lower League Manager up to date. You do not need to know
+how to code — everything below happens in the admin area of the website.
+
+## Signing in and out
+
+1. Go to `https://<your-league-site>/admin` (locally: `http://localhost:4321/admin`).
+2. Enter the admin password and choose **Sign in**.
+3. Use **Sign out** in the top-right corner when you finish on a shared computer.
+
+Your sign-in lasts 14 days. After five incorrect password attempts, sign-in is paused for 15
+minutes for that network. If you forget the admin password, ask whoever manages the deployment to
+reset it — passwords are never shown in the admin area.
+
+## Admin home
+
+The **Dashboard** shows quick links and the current season snapshot. Work through the setup order
+below when starting a new season. Only one season can be marked as current at a time; it is the
+default season shown on public pages.
+
+## 1. Create a season
+
+Go to **Seasons** → **Add a season**.
+
+- **Season name** and **URL slug** — for example `2026 Fall` and `2026-fall`. Leave the slug blank
+  to generate it from the name.
+- **Start date** / **End date** — optional.
+- **Make this the current season** — tick it for the season currently being played.
+- **Points** — how many points a win, draw, and loss are worth (defaults 3 / 1 / 0).
+- **Standings tiebreakers** — choose up to six tiebreakers in the order they should be applied after
+  points. For example: goal difference, goals scored, head-to-head points, head-to-head goal
+  difference, wins. Pick **None** to stop using further tiebreakers.
+
+Choose **Create season**. Use **Edit** on the seasons list to change dates, scoring, tiebreakers,
+or the current-season flag later. Deleting a season removes all its competitions, matches, player
+stats, and roster entries — use the delete button carefully.
+
+## 2. Add competitions and divisions
+
+Go to **Competitions** → **Add a competition**.
+
+- Choose the **Season**.
+- Choose the **Type**: league/division, cup, or friendly.
+- Enter a name such as `4th Division` and optional display order/description.
+
+After creating a competition, open it from the competitions list. In **Participating teams**, tick
+every team that plays in that competition and choose **Save participating teams**. Fixtures can
+only be scheduled between participating teams.
+
+## 3. Add venues
+
+Go to **Venues** → **Add a venue**. Enter the ground name, optional address fields (street, city,
+state/region, postal code, country), and optional notes for volunteers (parking, entrances, pitch
+details). Notes are for admins and do not appear on public pages.
+
+## 4. Add teams
+
+Go to **Teams** → **Add a team**.
+
+- Enter your own teams and each opponent in the division.
+- **Short name** (up to 12 characters, for example `RIV`) is useful in compact tables.
+- Choose a **Home venue** if the team has a regular ground.
+
+A team with fixtures or results cannot be deleted; remove those first if you really need to.
+
+## 5. Add players
+
+Go to **Players** → **Add a player**.
+
+- Enter first and last name. **Display name** is optional and is used on public pages when set.
+- Choose a **Position**: goalkeeper, defender, midfielder, or forward (optional).
+- **Photo URL** is optional. Only add a photo if you have confirmed consent from the player (or a
+  parent/guardian for youth players), then tick **Photo consent confirmed**. The admin area will not
+  save a photo URL without that confirmation, and public pages never display a photo without it.
+- **Active player** — untick this to hide a player from public lists, profiles, and rosters.
+
+Deleting a player removes their squad entries and recorded match stats; use with care.
+
+## 6. Build season rosters
+
+Go to **Rosters**. Choose a **Season** and a **Team**, then **Show roster**.
+
+- In **Add a player to this roster**, choose a player, optionally enter a shirt number (1–99), and
+  choose **Add to roster**.
+- Shirt numbers must be unique within the same team and season; numbers are optional.
+- Use **Remove** to take a player off the roster. Removing from a roster does not delete their player
+  profile or their previously recorded match stats.
+
+## 7. Schedule fixtures and enter results
+
+Go to **Fixtures & results**.
+
+### Add a fixture
+
+Open **Add a fixture** and fill in:
+
+- **Competition** (team-selector labels show season and competition).
+- **Kickoff** — enter the local date and time at the venue.
+- **Home team** and **Away team** (must be different and both in the competition).
+- **Venue** — optional; leave blank to use the home team's default venue.
+- **Matchweek** — optional positive number.
+- **Notes** — optional admin notes.
+
+Choose **Create fixture**. You are taken to the match page to review or edit it.
+
+### Enter or update a result
+
+On a match page, use the **Result** section:
+
+- Set **Status** to **Completed**.
+- Enter both **Home score** and **Away score** (whole numbers, zero or more).
+- For scheduled, postponed, or cancelled matches, leave the scores blank — completing the form will
+  clear scores that do not apply.
+- Choose **Save match**.
+
+League tables, form, team stats, and player stats are recalculated automatically from saved results.
+No separate table maintenance is needed.
+
+### Enter a player box score
+
+After a match is marked **Completed**, choose **Enter box score** (or **Edit box score** from the
+match page).
+
+- The page lists players from both teams' season rosters. If a roster is empty, use the roster link
+  on the page to add players first.
+- For each player who appeared, tick **Started** if they started, enter **Min** (minutes played),
+  **G** (goals), **A** (assists), **YC** (yellow cards), **RC** (red cards), and for goalkeepers
+  tick **CS** (clean sheet) and enter **GA** (goals conceded).
+- Leave a player's row blank if they did not appear. A player counts as having appeared if they
+  started or played any minutes.
+- Choose **Save box score**. Saving replaces the recorded rows for the players shown on the page.
+
+If you change a completed match's teams or change its status away from completed while it has a
+recorded box score, the match form will ask you to remove the box score first (clear the players'
+rows and save the box score).
+
+## Fixing mistakes
+
+- **Edit any record** by opening it from its list page. Changes update public pages immediately.
+- **Duplicate name or slug error** — another record in the same scope uses that name or URL slug.
+  Change the name or slug.
+- **"Team is not entered in this competition"** — go to the competition's edit page and tick the
+  team under **Participating teams** before scheduling its fixtures.
+- **Shirt number already used** — choose a different number (or leave it blank) for that team and
+  season.
+- **Photo consent error** — tick the photo consent checkbox before saving a photo URL, or clear the
+  photo URL.
+- **Wrong match status or scores** — edit the match. If the match has recorded player stats, remove
+  or clear those stats first when changing teams or un-completing it.
+
+## What supporters see
+
+The public site updates from your saved records:
+
+- **League table** — standings from completed results with the season's points and tiebreakers;
+  visitors can sort columns and choose which columns are shown.
+- **Fixtures** — every match in the season, filterable by team and opponent, with a calendar
+  subscription link.
+- **Teams** — club profiles, home venues, season squads, and fixtures/results.
+- **Players** — season rosters and player profiles for active players; photos appear only with
+  confirmed consent.
+- **Player stats** and **Team stats** — season totals and match results derived from box scores and
+  results.
+
+Kickoff times are entered and shown as local season times. The calendar feed (`.ics`) uses those
+local times as floating calendar times.
+
+## Matchday checklist
+
+1. Before the season: create the season, competition, teams, venues, players, and rosters.
+2. Before each round: add fixtures with kickoff times and venues.
+3. After the final whistle: open the match, mark it **Completed**, enter both scores, and save.
+4. Record the player box score for both teams.
+5. Check the public **Table** and **Fixtures** pages to confirm the result appears correctly.
