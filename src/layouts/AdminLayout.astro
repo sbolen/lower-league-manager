@@ -1,4 +1,5 @@
 ---
+import ThemeInit from "../components/ThemeInit.astro";
 import "../styles/global.css";
 import { pageTitle, SITE } from "../lib/site";
 
@@ -34,6 +35,7 @@ const error = Astro.url.searchParams.get("error");
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{pageTitle(`${title} · Admin`)}</title>
+    <ThemeInit />
     <script is:inline>
       document.documentElement.dataset.adminNav = window.matchMedia("(max-width: 48rem)").matches
         ? "collapsed"
@@ -67,6 +69,9 @@ const error = Astro.url.searchParams.get("error");
           </ul>
         </nav>
         <div class="admin-header-actions">
+          <button class="btn btn-secondary btn-small" type="button" data-theme-toggle>
+            Theme: System
+          </button>
           <a class="btn btn-secondary btn-small" href="/">
             View public site
           </a>
@@ -106,6 +111,9 @@ const error = Astro.url.searchParams.get("error");
         <p>Released under the MIT License.</p>
       </div>
     </footer>
+    <script>
+      import "../scripts/theme";
+    </script>
     <script>
       const rootElement = document.documentElement;
       const toggle = document.querySelector<HTMLButtonElement>("[data-admin-nav-toggle]");
