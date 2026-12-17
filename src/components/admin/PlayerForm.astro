@@ -1,5 +1,6 @@
 ---
 import FormErrors from "./FormErrors.astro";
+import { COUNTRIES, getCountryName } from "../../lib/countries";
 
 interface PlayerValues {
   first_name: string;
@@ -7,6 +8,7 @@ interface PlayerValues {
   display_name: string;
   slug: string;
   position: string;
+  nationality: string;
   photo_url: string;
   photo_consent: boolean;
   bio: string;
@@ -94,6 +96,52 @@ const positions = [
       </select>
     </div>
     <div class="field">
+      <label for="nationality">Nationality</label>
+      <div class="typeahead" data-typeahead>
+        <input
+          class="form-control"
+          id="nationality"
+          name="nationality"
+          type="text"
+          maxlength="80"
+          autocomplete="off"
+          placeholder="Start typing a country"
+          value={getCountryName(values.nationality)}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="nationality-listbox"
+          data-typeahead-input
+        />
+        <ul
+          class="typeahead-list"
+          id="nationality-listbox"
+          role="listbox"
+          aria-label="Countries"
+          hidden
+          data-typeahead-list
+        >
+          {COUNTRIES.map((country) => (
+            <li
+              class="typeahead-option"
+              id={`nationality-option-${country.code}`}
+              role="option"
+              aria-selected="false"
+              data-typeahead-option
+              data-value={country.code}
+              data-label={country.name}
+            >
+              <span>{country.name}</span>
+              <span aria-hidden="true">{country.flag}</span>
+            </li>
+          ))}
+          <li class="typeahead-empty" role="presentation" hidden data-typeahead-empty>
+            No matching countries
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="field">
       <label for="photo_url">Photo URL</label>
       <input
         class="form-control"
@@ -141,3 +189,149 @@ const positions = [
     )}
   </div>
 </form>
+
+<script>
+  const typeahead = document.querySelector<HTMLElement>("[data-typeahead]");
+  const input = typeahead?.querySelector<HTMLInputElement>("[data-typeahead-input]");
+  const list = typeahead?.querySelector<HTMLElement>("[data-typeahead-list]");
+  const emptyState = typeahead?.querySelector<HTMLElement>("[data-typeahead-empty]");
+
+  if (typeahead && input && list && emptyState) {
+    const options = Array.from(list.querySelectorAll<HTMLLIElement>("[data-typeahead-option]"));
+    let visibleOptions: HTMLLIElement[] = [];
+    let activeIndex = -1;
+
+    const closeList = () => {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      for (const option of options) {
+        option.dataset.active = "false";
+        option.setAttribute("aria-selected", "false");
+      }
+      activeIndex = -1;
+      visibleOptions = [];
+    };
+
+    const setActive = (index: number) => {
+      activeIndex = index;
+      for (const [optionIndex, option] of visibleOptions.entries()) {
+        const active = optionIndex === index;
+        option.dataset.active = active ? "true" : "false";
+        option.setAttribute("aria-selected", active ? "true" : "false");
+      }
+      const activeOption = visibleOptions[index];
+      if (activeOption) {
+        input.setAttribute("aria-activedescendant", activeOption.id);
+        activeOption.scrollIntoView({ block: "nearest" });
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    };
+
+    const openList = (showAll = false) => {
+      const query = input.value.trim().toLowerCase();
+      const filterByQuery = !showAll && query !== "";
+      const matchedOptions = options.filter((option) => {
+        const label = (option.dataset.label ?? "").toLowerCase();
+        return !filterByQuery || label.includes(query);
+      });
+      if (filterByQuery) {
+        matchedOptions.sort((left, right) => {
+          const leftLabel = (left.dataset.label ?? "").toLowerCase();
+          const rightLabel = (right.dataset.label ?? "").toLowerCase();
+          const leftStarts = leftLabel.startsWith(query) ? 0 : 1;
+          const rightStarts = rightLabel.startsWith(query) ? 0 : 1;
+          return leftStarts - rightStarts;
+        });
+      }
+      visibleOptions = matchedOptions;
+      for (const option of options) {
+        const matches = matchedOptions.includes(option);
+        option.hidden = !matches;
+        option.dataset.active = "false";
+        option.setAttribute("aria-selected", "false");
+      }
+      for (const option of matchedOptions) {
+        list.appendChild(option);
+      }
+      list.appendChild(emptyState);
+      emptyState.hidden = matchedOptions.length > 0;
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      setActive(-1);
+    };
+
+    const chooseOption = (option: HTMLLIElement) => {
+      input.value = option.dataset.label ?? "";
+      closeList();
+      input.focus();
+    };
+
+    input.addEventListener("focus", () => openList(true));
+    input.addEventListener("click", () => {
+      if (list.hidden) {
+        openList(true);
+      }
+    });
+    input.addEventListener("input", () => openList());
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (list.hidden) {
+          openList();
+        }
+        if (visibleOptions.length > 0) {
+          setActive(activeIndex < 0 ? 0 : (activeIndex + 1) % visibleOptions.length);
+        }
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (list.hidden) {
+          openList();
+        }
+        if (visibleOptions.length > 0) {
+          setActive(
+            activeIndex < 0
+              ? visibleOptions.length - 1
+              : (activeIndex - 1 + visibleOptions.length) % visibleOptions.length,
+          );
+        }
+      } else if (event.key === "Enter") {
+        if (!list.hidden && activeIndex >= 0) {
+          event.preventDefault();
+          chooseOption(visibleOptions[activeIndex]);
+        } else if (!list.hidden && visibleOptions.length === 1) {
+          event.preventDefault();
+          chooseOption(visibleOptions[0]);
+        } else {
+          closeList();
+        }
+      } else if (event.key === "Escape") {
+        if (!list.hidden) {
+          event.preventDefault();
+          closeList();
+        }
+      } else if (event.key === "Tab") {
+        closeList();
+      }
+    });
+
+    list.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+
+    list.addEventListener("click", (event) => {
+      const option = (event.target as Element).closest<HTMLLIElement>("[data-typeahead-option]");
+      if (option) {
+        chooseOption(option);
+      }
+    });
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!typeahead.contains(event.target as Node)) {
+        closeList();
+      }
+    });
+  }
+</script>

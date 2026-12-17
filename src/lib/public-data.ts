@@ -98,6 +98,7 @@ export interface TeamRoster {
 }
 
 export interface PublicPlayerProfile extends PublicPlayer {
+  nationality: string | null;
   bio: string | null;
   rosters: Array<{
     seasonName: string;
@@ -573,12 +574,14 @@ export async function getPublicPlayerBySlug(
     display_name: string | null;
     slug: string;
     position: string | null;
+    nationality: string | null;
     bio: string | null;
     photo_url: string | null;
     photo_consent: number;
   }>(
     db,
-    `SELECT id, first_name, last_name, display_name, slug, position, bio, photo_url, photo_consent
+    `SELECT id, first_name, last_name, display_name, slug, position, nationality, bio,
+            photo_url, photo_consent
      FROM players
      WHERE slug = ? AND is_active = 1`,
     slug,
@@ -609,6 +612,7 @@ export async function getPublicPlayerBySlug(
     name: getDisplayName(player),
     slug: player.slug,
     position: player.position,
+    nationality: player.nationality,
     photoUrl: player.photo_consent === 1 ? player.photo_url : null,
     bio: player.bio,
     rosters: rosters.map((row) => ({

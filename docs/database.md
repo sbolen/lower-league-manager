@@ -136,6 +136,7 @@ Public player profiles.
 | `display_name`            | Optional preferred name for public display                       |
 | `slug`                    | Unique profile slug                                              |
 | `position`                | `GK`, `DF`, `MF`, `FW`, or `NULL`                                |
+| `nationality`             | Optional ISO 3166-1 alpha-2 country code or UK home-nation code  |
 | `photo_url`               | Optional; **requires `photo_consent = 1`** (enforced by `CHECK`) |
 | `photo_consent`           | 0/1, defaults to `0`; set only after an admin confirms consent   |
 | `bio`                     | Optional short biography                                         |

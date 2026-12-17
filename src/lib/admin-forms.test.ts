@@ -131,6 +131,26 @@ describe("player form parsing", () => {
     expect(values.slug).toBe("sam-rivera");
     expect(values.is_active).toBe(true);
     expect(values.photo_consent).toBe(false);
+    expect(values.nationality).toBe("");
+  });
+
+  it("accepts valid nationalities and rejects unknown country codes", () => {
+    const valid = parsePlayerForm(
+      formWith({ first_name: "Sam", last_name: "Rivera", nationality: "gb-eng" }),
+    );
+    expect(valid.errors).toEqual([]);
+    expect(valid.values.nationality).toBe("GB-ENG");
+
+    const byName = parsePlayerForm(
+      formWith({ first_name: "Sam", last_name: "Rivera", nationality: "united states" }),
+    );
+    expect(byName.errors).toEqual([]);
+    expect(byName.values.nationality).toBe("US");
+
+    const invalid = parsePlayerForm(
+      formWith({ first_name: "Sam", last_name: "Rivera", nationality: "ZZ" }),
+    );
+    expect(invalid.errors).toContain("Choose a valid nationality.");
   });
 
   it("requires consent for photos and rejects unsafe URLs", () => {

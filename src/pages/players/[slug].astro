@@ -2,6 +2,7 @@
 import SortableTh from "../../components/public/SortableTh.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { env } from "cloudflare:workers";
+import { getCountryFlag, getCountryName } from "../../lib/countries";
 import { getPublicPlayerBySlug } from "../../lib/public-data";
 
 const db = env.DB;
@@ -57,6 +58,17 @@ if (!profile) {
             <dl class="detail-list">
               <dt>Position</dt>
               <dd>{profile.position ?? "Not listed"}</dd>
+              <dt>Nationality</dt>
+              <dd>
+                {profile.nationality ? (
+                  <>
+                    {getCountryName(profile.nationality)}{" "}
+                    <span aria-hidden="true">{getCountryFlag(profile.nationality)}</span>
+                  </>
+                ) : (
+                  "Not listed"
+                )}
+              </dd>
               <dt>Bio</dt>
               <dd>{profile.bio ?? "No biography has been added yet."}</dd>
             </dl>

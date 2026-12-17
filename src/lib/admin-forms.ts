@@ -1,3 +1,4 @@
+import { isValidCountryCode, resolveCountryCode } from "./countries";
 import {
   checkboxValue,
   DEFAULT_TIEBREAKERS,
@@ -231,6 +232,7 @@ export interface PlayerFormValues {
   display_name: string;
   slug: string;
   position: string;
+  nationality: string;
   photo_url: string;
   photo_consent: boolean;
   bio: string;
@@ -244,12 +246,14 @@ export function parsePlayerForm(form: FormData): { values: PlayerFormValues; err
   const photo_url = textValue(form.get("photo_url"));
   const photo_consent = checkboxValue(form.get("photo_consent"));
   const position = textValue(form.get("position"));
+  const nationality = resolveCountryCode(textValue(form.get("nationality")));
   const values: PlayerFormValues = {
     first_name,
     last_name,
     display_name: textValue(form.get("display_name")),
     slug: slugify(textValue(form.get("slug")) || `${first_name} ${last_name}`),
     position,
+    nationality,
     photo_url,
     photo_consent,
     bio: textValue(form.get("bio")),
@@ -271,6 +275,9 @@ export function parsePlayerForm(form: FormData): { values: PlayerFormValues; err
   }
   if (!["", "GK", "DF", "MF", "FW"].includes(values.position)) {
     errors.push("Choose a valid position.");
+  }
+  if (values.nationality && !isValidCountryCode(values.nationality)) {
+    errors.push("Choose a valid nationality.");
   }
   if (values.photo_url && !isAllowedPhotoUrl(values.photo_url)) {
     errors.push("Photo URL must be a site-relative path or an http(s) URL.");
