@@ -1,8 +1,29 @@
 # Lower League Manager → EmDash Plugin Plan
 
-Status: planned — not yet implemented
+Status: implemented — see plugin repository and release v0.2.0
 Created: 2026-12-16
+Last updated: 2026-12-17
 Baseline commit: `0e0cbd6`
+
+Plugin repository: https://github.com/sbolen/emdash-plugin-lower-league-manager  
+Plugin release: https://github.com/sbolen/emdash-plugin-lower-league-manager/releases/tag/v0.2.0
+
+## Implementation status
+
+The plugin was implemented as a separate native EmDash package
+(`emdash-plugin-lower-league-manager`, plugin ID `lower-league-manager`) with:
+
+- EmDash plugin storage and typed mutation layer for seasons, competitions,
+  venues, teams, players, rosters, fixtures, box scores, live matches, and events
+- Public JSON, CSV, ICS, branding, and live snapshot routes plus public Astro
+  components/loaders
+- Admin UI for all models, live console, crest uploads/media selection, league
+  crest branding, and CSV exports
+- Editor (role 40+) + Admin access for league management, Admin-only settings
+- System/light/dark theme conventions shared with this project
+- Host integration and migration documentation
+
+The original plan below remains as the design reference for future changes.
 
 ## Goal
 
