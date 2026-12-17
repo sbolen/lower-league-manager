@@ -160,6 +160,18 @@ rate-limited per client IP (5 failed attempts per 15 minutes), sessions last 14 
 state-changing admin requests are checked for the same origin. Player photos require confirmed
 consent before a photo URL can be saved.
 
+### EmDash plugin
+
+A native [EmDash](https://emdashcms.com/) plugin for publishing and managing
+Lower League Manager data is maintained separately:
+
+- Repository: https://github.com/sbolen/emdash-plugin-lower-league-manager
+- Latest release: `v0.2.0`
+- Integration guide: https://github.com/sbolen/emdash-plugin-lower-league-manager/blob/main/docs/HOST_INTEGRATION.md
+
+The plugin reuses this project's domain model, stats engine, validation, and
+public design system under the MIT license.
+
 ### Deploying
 
 Deployment targets Cloudflare Workers + D1 with the pinned `cf` CLI. The short version:
