@@ -1,0 +1,17 @@
+<script is:inline>
+  (() => {
+    let preference = "system";
+    try {
+      const stored = localStorage.getItem("llm-theme");
+      if (stored === "light" || stored === "dark" || stored === "system") preference = stored;
+    } catch {
+      // Use the system preference when storage is unavailable.
+    }
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const mode =
+      preference === "dark" || (preference === "system" && prefersDark) ? "dark" : "light";
+    document.documentElement.dataset.themePreference = preference;
+    document.documentElement.dataset.mode = mode;
+    document.documentElement.style.colorScheme = mode;
+  })();
+</script>
