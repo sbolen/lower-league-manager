@@ -10,6 +10,8 @@ interface Props {
 }
 
 const { title, description = SITE.description, active } = Astro.props;
+const basePath = Astro.locals.basePath ?? "";
+const publicLeague = Astro.locals.publicLeague;
 
 const navItems = [
   { key: "home", href: "/", label: "Home" },
@@ -19,8 +21,9 @@ const navItems = [
   { key: "teams", href: "/teams", label: "Teams" },
   { key: "players", href: "/players", label: "Players" },
   { key: "player-stats", href: "/player-stats", label: "Player stats" },
+  { key: "league-stats", href: "/league-stats", label: "League stats" },
   { key: "team-stats", href: "/team-stats", label: "Team stats" },
-];
+].map((item) => ({ ...item, href: `${basePath}${item.href}` || "/" }));
 ---
 
 <!doctype html>
@@ -40,9 +43,11 @@ const navItems = [
     </a>
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/">
+        <a class="brand" href={`${basePath}/` || "/"}>
           <img src="/favicon.svg" width="32" height="32" alt="" />
-          <span>{SITE.name}</span>
+          <span>
+            {publicLeague && publicLeague.slug !== "default-league" ? publicLeague.name : SITE.name}
+          </span>
         </a>
         <button class="btn btn-secondary btn-small theme-toggle" type="button" data-theme-toggle>
           Theme: System
@@ -69,9 +74,14 @@ const navItems = [
     </main>
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>Open-source toolkit for amateur football.</p>
         <p>
-          <a href="/admin">Admin sign in</a> · Released under the MIT License.
+          {publicLeague && publicLeague.slug !== "default-league"
+            ? publicLeague.name
+            : "Open-source toolkit for amateur football."}
+        </p>
+        <p>
+          <a href="/admin">League sign in</a> · <a href="/signup">Create a league</a> · Released
+          under the MIT License.
         </p>
       </div>
     </footer>

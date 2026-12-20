@@ -4,15 +4,21 @@ import { getPlayerStatsForCompetition, resolvePublicContext } from "../../../lib
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ url }) => {
-  const context = await resolvePublicContext(env.DB, url);
+export const GET: APIRoute = async ({ url, locals }) => {
+  const leagueId = locals.publicLeague?.id ?? 1;
+  const context = await resolvePublicContext(env.DB, url, leagueId);
   if (!context.season || !context.competition) {
     return Response.json(
       { error: "No competition data is available." },
       { status: 404, headers: { "cache-control": "no-store" } },
     );
   }
-  const players = await getPlayerStatsForCompetition(env.DB, context.season, context.competition);
+  const players = await getPlayerStatsForCompetition(
+    env.DB,
+    context.season,
+    context.competition,
+    leagueId,
+  );
   return Response.json(
     {
       season: { name: context.season.name, slug: context.season.slug },

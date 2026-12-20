@@ -7,3 +7,7 @@
 # and SESSION_SECRET) using your deployment workflow.
 ADMIN_PASSWORD_HASH=""
 SESSION_SECRET=""
+# Optional Stripe billing (leave blank to run trials without online payments)
+STRIPE_SECRET_KEY=""
+STRIPE_PRICE_ID=""
+STRIPE_WEBHOOK_SECRET=""

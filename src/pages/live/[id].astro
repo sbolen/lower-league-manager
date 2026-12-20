@@ -7,8 +7,10 @@ import { formatEventMinute, getMatchLiveSnapshot } from "../../lib/live";
 import { buildEventTimeline } from "../../lib/live-timeline";
 import { formatKickoff, parsePositiveInteger } from "../../lib/validation";
 
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
 const matchId = parsePositiveInteger(Astro.params.id ?? "");
-const snapshot = matchId === null ? null : await getMatchLiveSnapshot(env.DB, matchId);
+const snapshot = matchId === null ? null : await getMatchLiveSnapshot(env.DB, matchId, leagueId);
 if (!snapshot) {
   Astro.response.status = 404;
 }
@@ -65,7 +67,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
         </div>
       </div>
       <p class="empty-state">
-        <a href="/fixtures">Browse fixtures and results</a>.
+        <a href={`${basePath}/fixtures`}>Browse fixtures and results</a>.
       </p>
     </>
   ) : (
@@ -73,6 +75,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
       class="stack-lg"
       data-live-match
       data-match-id={snapshot.id}
+      data-api-base={basePath}
       data-live-version={liveSnapshotVersion(snapshot)}
       data-live-state-key={liveStateKey(snapshot)}
       data-live-status={snapshot.status}
@@ -92,7 +95,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
             {snapshot.matchweek ? ` · Matchweek ${snapshot.matchweek}` : ""}
           </p>
         </div>
-        <a class="btn btn-secondary" href="/fixtures">
+        <a class="btn btn-secondary" href={`${basePath}/fixtures`}>
           Fixtures &amp; results
         </a>
       </div>
@@ -109,7 +112,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
               decoding="async"
             />
           )}
-          <a href={`/teams/${snapshot.homeTeamSlug}?season=${snapshot.seasonSlug}`}>
+          <a href={`${basePath}/teams/${snapshot.homeTeamSlug}?season=${snapshot.seasonSlug}`}>
             {snapshot.homeTeamName}
           </a>
         </div>
@@ -129,7 +132,7 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
               decoding="async"
             />
           )}
-          <a href={`/teams/${snapshot.awayTeamSlug}?season=${snapshot.seasonSlug}`}>
+          <a href={`${basePath}/teams/${snapshot.awayTeamSlug}?season=${snapshot.seasonSlug}`}>
             {snapshot.awayTeamName}
           </a>
         </div>
@@ -208,7 +211,9 @@ function liveStateKey(value: NonNullable<typeof snapshot>): string {
       </section>
 
       <p class="hint">
-        <a href={`/table?season=${snapshot.seasonSlug}&competition=${snapshot.competitionSlug}`}>
+        <a
+          href={`${basePath}/table?season=${snapshot.seasonSlug}&competition=${snapshot.competitionSlug}`}
+        >
           View league table
         </a>{" "}
         · Standings and season stats include a match once it is completed.

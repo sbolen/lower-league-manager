@@ -1,0 +1,223 @@
+---
+import { env } from "cloudflare:workers";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { createUserSession, serializeSessionCookie } from "../lib/auth";
+import { dbFirst } from "../lib/db";
+import { hashPassword } from "../lib/security";
+import { DEFAULT_TRIAL_DAYS } from "../lib/tenancy";
+import { isUniqueConstraintError, isValidSlug, slugify, textValue } from "../lib/validation";
+
+let error: string | null = null;
+let values = { league_name: "", league_slug: "", name: "", email: "" };
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const leagueName = textValue(form.get("league_name"));
+  const rawSlug = textValue(form.get("league_slug"));
+  const leagueSlug = slugify(rawSlug || leagueName);
+  const name = textValue(form.get("name"));
+  const email = textValue(form.get("email")).toLowerCase();
+  const password = String(form.get("password") ?? "");
+  values = { league_name: leagueName, league_slug: rawSlug, name, email };
+
+  const errors: string[] = [];
+  if (!leagueName) {
+    errors.push("Enter your league name.");
+  } else if (leagueName.length > 120) {
+    errors.push("League name must be 120 characters or fewer.");
+  }
+  if (!isValidSlug(leagueSlug)) {
+    errors.push("Enter a league URL slug using lowercase letters, numbers, and hyphens.");
+  }
+  if (!name) {
+    errors.push("Enter your name.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.push("Enter a valid email address.");
+  }
+  if (password.length < 8) {
+    errors.push("Choose a password with at least 8 characters.");
+  }
+
+  if (!env.SESSION_SECRET) {
+    Astro.response.status = 500;
+    error = "Sign-up is not configured yet. Add SESSION_SECRET to .dev.vars or Worker secrets.";
+  } else if (errors.length > 0) {
+    Astro.response.status = 400;
+    error = errors.join(" ");
+  } else {
+    const db = env.DB;
+    const existingSlug = await dbFirst<{ id: number }>(
+      db,
+      "SELECT id FROM leagues WHERE slug = ?",
+      leagueSlug,
+    );
+    const existingEmail = await dbFirst<{ id: number }>(
+      db,
+      "SELECT id FROM users WHERE email = ? COLLATE NOCASE",
+      email,
+    );
+    if (existingSlug) {
+      Astro.response.status = 409;
+      error = "That league URL slug is already taken. Choose another.";
+    } else if (existingEmail) {
+      Astro.response.status = 409;
+      error = "An account with that email already exists. Sign in instead.";
+    } else {
+      const now = new Date();
+      const trialEndsAt = new Date(
+        now.getTime() + DEFAULT_TRIAL_DAYS * 24 * 60 * 60 * 1000,
+      ).toISOString();
+      const passwordHash = await hashPassword(password);
+      let leagueId: number | null = null;
+      try {
+        const leagueResult = await db
+          .prepare(
+            `INSERT INTO leagues
+               (name, slug, plan, subscription_status, trial_ends_at, billing_email, created_at, updated_at)
+             VALUES (?, ?, 'standard', 'trialing', ?, ?, ?, ?)`,
+          )
+          .bind(leagueName, leagueSlug, trialEndsAt, email, now.toISOString(), now.toISOString())
+          .run();
+        leagueId = Number(leagueResult.meta.last_row_id);
+        const userResult = await db
+          .prepare(
+            `INSERT INTO users (email, name, password_hash, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .bind(email, name, passwordHash, now.toISOString(), now.toISOString())
+          .run();
+        const userId = Number(userResult.meta.last_row_id);
+        await db
+          .prepare(
+            "INSERT INTO league_memberships (league_id, user_id, role) VALUES (?, ?, 'owner')",
+          )
+          .bind(leagueId, userId)
+          .run();
+        const { cookieValue } = await createUserSession(
+          db,
+          env.SESSION_SECRET,
+          userId,
+          leagueId,
+          now,
+        );
+        const headers = new Headers();
+        headers.set(
+          "Location",
+          "/admin?notice=Welcome+to+Lower+League+Manager.+Set+up+your+first+season.",
+        );
+        headers.set(
+          "Set-Cookie",
+          serializeSessionCookie(cookieValue, { secure: Astro.url.protocol === "https:" }),
+        );
+        return new Response(null, { status: 303, headers });
+      } catch (signupError) {
+        console.error("Failed to create league account", signupError);
+        if (leagueId !== null) {
+          await db.prepare("DELETE FROM leagues WHERE id = ?").bind(leagueId).run();
+        }
+        Astro.response.status = 500;
+        error = isUniqueConstraintError(signupError)
+          ? "That league slug or email is already in use."
+          : "Could not create your league account. Please try again.";
+      }
+    }
+  }
+}
+---
+
+<BaseLayout
+  title="Create a league"
+  description="Start running your amateur football league on Lower League Manager."
+>
+  <section class="auth-card" aria-labelledby="signup-heading">
+    <h1 id="signup-heading">Create a league</h1>
+    <p>
+      Start a {DEFAULT_TRIAL_DAYS}-day trial to manage seasons, teams, venues, fixtures, and
+      league-wide stats. Invite club volunteers to submit matchday scores and box scores from their
+      own touchline.
+    </p>
+    {error && (
+      <p class="banner banner-error" role="alert">
+        {error}
+      </p>
+    )}
+    <form class="stack" method="post" action="/signup">
+      <div class="field">
+        <label for="league_name">League name</label>
+        <input
+          class="form-control"
+          id="league_name"
+          name="league_name"
+          type="text"
+          required
+          maxlength="120"
+          value={values.league_name}
+          autocomplete="organization"
+        />
+      </div>
+      <div class="field">
+        <label for="league_slug">League web address</label>
+        <input
+          class="form-control"
+          id="league_slug"
+          name="league_slug"
+          type="text"
+          maxlength="100"
+          value={values.league_slug}
+          placeholder="e.g. springfield-amateur-league"
+          aria-describedby="league_slug_hint"
+        />
+        <span class="hint" id="league_slug_hint">
+          Public pages live at /l/your-league-slug/. Leave blank to generate from the name.
+        </span>
+      </div>
+      <div class="field">
+        <label for="name">Your name</label>
+        <input
+          class="form-control"
+          id="name"
+          name="name"
+          type="text"
+          required
+          maxlength="120"
+          value={values.name}
+          autocomplete="name"
+        />
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input
+          class="form-control"
+          id="email"
+          name="email"
+          type="email"
+          required
+          value={values.email}
+          autocomplete="email"
+        />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          class="form-control"
+          id="password"
+          name="password"
+          type="password"
+          required
+          minlength="8"
+          autocomplete="new-password"
+        />
+        <span class="hint">Use at least 8 characters.</span>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">
+          Start free trial
+        </button>
+        <a class="btn btn-secondary" href="/admin/login">
+          Sign in
+        </a>
+      </div>
+    </form>
+  </section>
+</BaseLayout>

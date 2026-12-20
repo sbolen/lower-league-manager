@@ -19,8 +19,18 @@ tables with click-to-sort column headings.
 | `/crests/[id]`    | Team crest image (PNG/JPEG/WebP; cached, versioned by upload time)           |
 | `/players`        | Season squad rosters and the active player directory                         |
 | `/players/[slug]` | Public player profile and squad history                                      |
-| `/player-stats`   | Per-season player statistics table                                           |
+| `/player-stats`   | Per-season player statistics table for one competition                       |
+| `/league-stats`   | League-wide player totals across every competition in the selected season    |
 | `/team-stats`     | Team season table and completed match results                                |
+
+## Multi-league public sites
+
+Every league in the platform has its own public site under `/l/<league-slug>/...`, using the same
+routes as above (for example `/l/cascade-metro/table` and `/l/cascade-metro/league-stats`).
+Middleware resolves the league from the path, rewrites to the normal route, and prefixes navigation,
+API, CSV, and calendar links with the league base path. The seeded Default League stays at the root
+routes (`/table`, `/fixtures`, ...) for backwards compatibility. Data queries are scoped by
+`league_id`, and live match snapshots are checked against the requested league.
 
 Season and competition selection uses query parameters with public slugs, for example:
 
@@ -59,21 +69,23 @@ pairing with a deployment timezone is planned for later.
 
 Same-origin JSON endpoints expose the same derived data and accept the same query parameters:
 
-| Endpoint                        | Response                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `/api/public/standings`         | Season, competition, scoring values, and `standings` rows                    |
-| `/api/public/player-stats`      | Season, competition, and aggregated `players` rows                           |
-| `/api/public/team-stats`        | Season, competition, `teams` standings rows, and completed `results`         |
-| `/api/public/fixtures`          | Season, applied team/opponent filters, and `matches` rows                    |
-| `/api/public/matches/[id]/live` | Live/completed match snapshot: score, status, teams, and events (`no-store`) |
+| Endpoint                          | Response                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `/api/public/standings`           | Season, competition, scoring values, and `standings` rows                    |
+| `/api/public/player-stats`        | Season, competition, and aggregated `players` rows                           |
+| `/api/public/league-player-stats` | League, season, and `players` rows aggregated across all competitions        |
+| `/api/public/team-stats`          | Season, competition, `teams` standings rows, and completed `results`         |
+| `/api/public/fixtures`            | Season, applied team/opponent filters, and `matches` rows                    |
+| `/api/public/matches/[id]/live`   | Live/completed match snapshot: score, status, teams, and events (`no-store`) |
 
 Responses use `cache-control: public, max-age=60`; missing season/competition data returns `404`
 with an `error` message. Add `?season=<slug>&competition=<slug>` (or `?team=<slug>&opponent=<slug>`
 for fixtures) to select a context.
 
 CSV variants of these datasets are available at `/api/public/standings.csv`,
-`/api/public/fixtures.csv`, `/api/public/player-stats.csv`, and `/api/public/team-stats.csv` with
-the same query parameters, and the public tables/fixtures pages include **Export CSV** links.
+`/api/public/fixtures.csv`, `/api/public/player-stats.csv`, `/api/public/league-player-stats.csv`,
+and `/api/public/team-stats.csv` with the same query parameters, and the public tables/fixtures
+pages include **Export CSV** links.
 Admin-only exports live under `/admin/export`; see [export.md](./export.md).
 
 ## Live matchday

@@ -5,9 +5,11 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parsePlayerForm, type PlayerFormValues } from "../../../lib/admin-forms";
 import { dbAll } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import { isUniqueConstraintError } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 let errors: string[] = [];
 let values: PlayerFormValues = {
   first_name: "",
@@ -29,14 +31,16 @@ if (Astro.request.method === "POST") {
   errors = parsed.errors;
 
   if (errors.length === 0) {
+    values.slug = await ensureUniqueSlugForLeague(db, "players", values.slug, leagueId);
     try {
       await db
         .prepare(
           `INSERT INTO players
-             (first_name, last_name, display_name, slug, position, nationality, photo_url, photo_consent, bio, is_active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (league_id, first_name, last_name, display_name, slug, position, nationality, photo_url, photo_consent, bio, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
+          leagueId,
           values.first_name,
           values.last_name,
           values.display_name || null,
@@ -74,7 +78,9 @@ const players = await dbAll<{
   db,
   `SELECT id, first_name, last_name, display_name, position, photo_url, photo_consent, is_active
    FROM players
+   WHERE league_id = ?
    ORDER BY last_name, first_name`,
+  leagueId,
 );
 ---
 

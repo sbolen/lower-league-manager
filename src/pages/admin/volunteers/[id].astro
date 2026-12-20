@@ -1,0 +1,237 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { hashPassword } from "../../../lib/security";
+import { parsePositiveInteger, textValue } from "../../../lib/validation";
+
+const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
+const auth = Astro.locals.auth;
+const userId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (userId === null) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/volunteers", { error: "Account not found." }),
+    303,
+  );
+}
+
+interface MemberRow {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  is_active: number;
+}
+
+const member = await dbFirst<MemberRow>(
+  db,
+  `SELECT u.id, u.name, u.email, lm.role, u.is_active
+   FROM league_memberships lm
+   JOIN users u ON u.id = lm.user_id
+   WHERE lm.league_id = ? AND u.id = ?`,
+  leagueId,
+  userId,
+);
+
+if (!member) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/volunteers", { error: "Account not found." }),
+    303,
+  );
+}
+
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams WHERE league_id = ? ORDER BY name",
+  leagueId,
+);
+const assignmentRows = await dbAll<{ team_id: number }>(
+  db,
+  "SELECT team_id FROM team_assignments WHERE user_id = ?",
+  userId,
+);
+
+let errors: string[] = [];
+let values = {
+  name: member.name,
+  role: member.role,
+  is_active: member.is_active === 1,
+};
+let selectedTeamIds = new Set(assignmentRows.map((row) => row.team_id));
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const name = textValue(form.get("name"));
+  const requestedRole =
+    member.role === "owner" ? "owner" : form.get("role") === "admin" ? "admin" : "volunteer";
+  const isActive = form.get("is_active") === "on";
+  const newPassword = String(form.get("new_password") ?? "");
+  const teamIds = form
+    .getAll("team_ids")
+    .map((value) => parsePositiveInteger(String(value)))
+    .filter((value): value is number => value !== null);
+  values = { name, role: requestedRole, is_active: isActive };
+  selectedTeamIds = new Set(teamIds);
+
+  if (!name) {
+    errors.push("Enter the person's name.");
+  }
+  if (newPassword && newPassword.length < 8) {
+    errors.push("New passwords must be at least 8 characters.");
+  }
+  const validTeamIds = new Set(teams.map((team) => team.id));
+  if (teamIds.some((id) => !validTeamIds.has(id))) {
+    errors.push("One of the selected teams no longer exists in this league.");
+  }
+  if (requestedRole === "volunteer" && teamIds.length === 0) {
+    errors.push("Assign a club volunteer to at least one team.");
+  }
+  if (auth?.userId === member.id && (!isActive || requestedRole === "volunteer")) {
+    errors.push("You cannot remove your own admin access.");
+  }
+
+  if (errors.length === 0) {
+    const now = new Date().toISOString();
+    const statements: D1PreparedStatement[] = [];
+    if (newPassword) {
+      const passwordHash = await hashPassword(newPassword);
+      statements.push(
+        db
+          .prepare(
+            "UPDATE users SET name = ?, is_active = ?, password_hash = ?, updated_at = ? WHERE id = ?",
+          )
+          .bind(name, isActive ? 1 : 0, passwordHash, now, userId),
+      );
+    } else {
+      statements.push(
+        db
+          .prepare("UPDATE users SET name = ?, is_active = ?, updated_at = ? WHERE id = ?")
+          .bind(name, isActive ? 1 : 0, now, userId),
+      );
+    }
+    if (member.role !== "owner") {
+      statements.push(
+        db
+          .prepare("UPDATE league_memberships SET role = ? WHERE league_id = ? AND user_id = ?")
+          .bind(requestedRole, leagueId, userId),
+      );
+    }
+    statements.push(
+      db.prepare("DELETE FROM team_assignments WHERE user_id = ?").bind(userId),
+      ...(requestedRole === "volunteer"
+        ? [...new Set(teamIds)].map((teamId) =>
+            db
+              .prepare("INSERT INTO team_assignments (team_id, user_id) VALUES (?, ?)")
+              .bind(teamId, userId),
+          )
+        : []),
+    );
+    await db.batch(statements);
+    return Astro.redirect(
+      adminRedirectUrl(`/admin/volunteers/${userId}`, { notice: "Account saved." }),
+      303,
+    );
+  }
+}
+---
+
+<AdminLayout title={`Edit ${member.name}`} active="volunteers">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Edit account: {member.name}</h1>
+      <p>{member.email}</p>
+    </div>
+    <a class="btn btn-secondary" href="/admin/volunteers">
+      Back to volunteers
+    </a>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel">
+      <form class="admin-form" method="post">
+        {errors.length > 0 && (
+          <div class="banner banner-error" role="alert">
+            <ul>
+              {errors.map((message) => (
+                <li>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Name</label>
+            <input
+              class="form-control"
+              id="name"
+              name="name"
+              type="text"
+              required
+              value={values.name}
+            />
+          </div>
+          <div class="field">
+            <label for="role">Role</label>
+            <select class="form-control" id="role" name="role" disabled={member.role === "owner"}>
+              <option value="volunteer" selected={values.role === "volunteer"}>
+                Club volunteer
+              </option>
+              <option value="admin" selected={values.role === "admin"}>
+                League admin
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="new_password">New password (optional)</label>
+            <input
+              class="form-control"
+              id="new_password"
+              name="new_password"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+            />
+            <span class="hint">Leave blank to keep the current password.</span>
+          </div>
+          <div class="field">
+            <label class="checkbox-inline">
+              <input type="checkbox" name="is_active" checked={values.is_active} />
+              Account is active
+            </label>
+          </div>
+        </div>
+        <fieldset class="fieldset">
+          <legend>Assigned club teams (used for club volunteers)</legend>
+          {teams.length === 0 ? (
+            <p class="empty-state">No teams exist in this league yet.</p>
+          ) : (
+            <div class="form-grid">
+              {teams.map((team) => (
+                <label class="checkbox-inline">
+                  <input
+                    type="checkbox"
+                    name="team_ids"
+                    value={String(team.id)}
+                    checked={selectedTeamIds.has(team.id)}
+                  />
+                  {team.name}
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">
+            Save account
+          </button>
+          <a class="btn btn-secondary" href="/admin/volunteers">
+            Cancel
+          </a>
+        </div>
+      </form>
+    </section>
+  </div>
+</AdminLayout>

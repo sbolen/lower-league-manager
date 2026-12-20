@@ -1,0 +1,117 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { isSubscriptionActive, subscriptionStatusLabel } from "../../lib/tenancy";
+
+const league = Astro.locals.league;
+const stripeConfigured = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID);
+const active = league ? isSubscriptionActive(league) : false;
+const trialEnds = league?.trial_ends_at ? new Date(league.trial_ends_at) : null;
+const trialDaysLeft = trialEnds
+  ? Math.max(0, Math.ceil((trialEnds.getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+  : null;
+---
+
+<AdminLayout title="Billing" active="billing">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Billing</h1>
+      <p>Manage the subscription for {league?.name ?? "your league"}.</p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel stack" aria-labelledby="plan-heading">
+      <h2 id="plan-heading">Subscription</h2>
+      {!active && (
+        <p class="banner banner-error" role="alert">
+          Your subscription is not active. Restore billing to manage seasons, teams, fixtures, and
+          match reports.
+        </p>
+      )}
+      <dl class="detail-list">
+        <dt>League</dt>
+        <dd>{league?.name}</dd>
+        <dt>Plan</dt>
+        <dd>{league?.plan === "standard" ? "League" : (league?.plan ?? "League")}</dd>
+        <dt>Status</dt>
+        <dd>
+          <span class="badge">
+            {subscriptionStatusLabel(league?.subscription_status ?? "trialing")}
+          </span>
+        </dd>
+        {trialDaysLeft !== null && league?.subscription_status === "trialing" && (
+          <>
+            <dt>Trial ends</dt>
+            <dd>
+              {trialEnds?.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}{" "}
+              ({trialDaysLeft} day{trialDaysLeft === 1 ? "" : "s"} left)
+            </dd>
+          </>
+        )}
+        {league?.current_period_end && (
+          <>
+            <dt>Current period ends</dt>
+            <dd>
+              {new Date(league.current_period_end).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </dd>
+          </>
+        )}
+        {league?.billing_email && (
+          <>
+            <dt>Billing email</dt>
+            <dd>{league.billing_email}</dd>
+          </>
+        )}
+      </dl>
+
+      <div class="form-actions">
+        {stripeConfigured ? (
+          <>
+            <form method="post" action="/api/billing/checkout">
+              <button class="btn btn-primary" type="submit">
+                {league?.stripe_subscription_id ? "Update subscription" : "Subscribe"}
+              </button>
+            </form>
+            {league?.stripe_customer_id && (
+              <form method="post" action="/api/billing/portal">
+                <button class="btn btn-secondary" type="submit">
+                  Manage billing
+                </button>
+              </form>
+            )}
+          </>
+        ) : (
+          <p class="hint">
+            Online payments are not configured on this deployment yet. Add
+            <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_PRICE_ID</code>, and
+            <code>STRIPE_WEBHOOK_SECRET</code> as Worker secrets to enable Stripe Checkout.
+          </p>
+        )}
+      </div>
+    </section>
+
+    <section class="panel stack" aria-labelledby="billing-help-heading">
+      <h2 id="billing-help-heading">What your league subscription covers</h2>
+      <ul class="stack">
+        <li>
+          Unlimited seasons, competitions, teams, venues, players, and fixtures for your league.
+        </li>
+        <li>Club volunteer accounts that submit matchday scores and box scores for their teams.</li>
+        <li>
+          A central review queue so only approved results reach the public standings and stats.
+        </li>
+        <li>League-wide player statistics across every team and competition in a season.</li>
+        <li>Public league pages, CSV exports, and fixture calendar feeds.</li>
+      </ul>
+    </section>
+  </div>
+</AdminLayout>

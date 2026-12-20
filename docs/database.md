@@ -50,6 +50,21 @@ for tests.
 
 ## Tables
 
+### `leagues`
+
+A tenant/workspace for one league, added in `0008_league_platform.sql`. The seeded row `id = 1`
+(`default-league`) owns all pre-existing data and stays active for legacy installs.
+
+| Column                                                          | Notes                                                     |
+| --------------------------------------------------------------- | --------------------------------------------------------- |
+| `id`                                                            | Primary key                                               |
+| `name`, `slug`                                                  | Display name and unique public slug (`/l/<slug>/`)        |
+| `short_name`, `timezone`                                        | Optional compact name and league timezone (`UTC` default) |
+| `plan`                                                          | Plan identifier; defaults to `standard`                   |
+| `subscription_status`                                           | `trialing`, `active`, `past_due`, `unpaid`, or `canceled` |
+| `trial_ends_at`, `current_period_end`                           | ISO timestamps for trial expiry and paid period end       |
+| `billing_email`, `stripe_customer_id`, `stripe_subscription_id` | Billing contact and optional Stripe links                 |
+
 ### `seasons`
 
 A season or playing year. Carries the scoring and tiebreaker configuration applied to every
@@ -58,9 +73,10 @@ competition in that season.
 | Column                                     | Notes                                                                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                                       | Primary key                                                                                                                                   |
+| `league_id`                                | Owning league (defaults to `1`); one current season per league via a partial unique index on `(league_id)` where `is_current = 1`             |
 | `name`, `slug`                             | Display name and unique URL slug                                                                                                              |
 | `start_date`, `end_date`                   | Optional ISO dates; `start_date <= end_date` when both are set                                                                                |
-| `is_current`                               | 0/1; a partial unique index allows only one current season                                                                                    |
+| `is_current`                               | 0/1; a partial unique index allows only one current season per league                                                                         |
 | `points_win`, `points_draw`, `points_loss` | Scoring values; defaults `3`, `1`, `0`                                                                                                        |
 | `tiebreakers`                              | JSON array applied after points; defaults to `["goal_difference","goals_scored","head_to_head_points","head_to_head_goal_difference","wins"]` |
 
@@ -85,12 +101,13 @@ A league division, cup, or friendly competition belonging to one season.
 
 Physical grounds or locations for fixtures.
 
-| Column                                                                       | Notes                        |
-| ---------------------------------------------------------------------------- | ---------------------------- |
-| `id`                                                                         | Primary key                  |
-| `name`, `slug`                                                               | Display name and unique slug |
-| `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country` | Optional address fields      |
-| `notes`                                                                      | Optional free text           |
+| Column                                                                       | Notes                           |
+| ---------------------------------------------------------------------------- | ------------------------------- |
+| `id`                                                                         | Primary key                     |
+| `league_id`                                                                  | Owning league (defaults to `1`) |
+| `name`, `slug`                                                               | Display name and unique slug    |
+| `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country` | Optional address fields         |
+| `notes`                                                                      | Optional free text              |
 
 ### `teams`
 
@@ -100,6 +117,7 @@ hard-coded club identity.
 | Column          | Notes                                                                     |
 | --------------- | ------------------------------------------------------------------------- |
 | `id`            | Primary key                                                               |
+| `league_id`     | Owning league (defaults to `1`)                                           |
 | `name`, `slug`  | Display name and unique slug                                              |
 | `short_name`    | Optional 1–12 character abbreviation for compact tables                   |
 | `home_venue_id` | Optional reference to `venues(id)`; set to `NULL` if the venue is deleted |
@@ -132,6 +150,7 @@ Public player profiles.
 | Column                    | Notes                                                            |
 | ------------------------- | ---------------------------------------------------------------- |
 | `id`                      | Primary key                                                      |
+| `league_id`               | Owning league (defaults to `1`)                                  |
 | `first_name`, `last_name` | Required legal/display names                                     |
 | `display_name`            | Optional preferred name for public display                       |
 | `slug`                    | Unique profile slug                                              |
@@ -260,8 +279,49 @@ Recording a goal updates the live score and the scorer's/assister's `player_matc
 same D1 batch; cards update the player's yellow/red card totals. Events remain as the match timeline
 after the match is finished.
 
+### `users`
+
+League and club accounts added in `0008_league_platform.sql`.
+
+| Column          | Notes                                         |
+| --------------- | --------------------------------------------- |
+| `id`            | Primary key                                   |
+| `email`         | Unique, case-insensitive sign-in email        |
+| `name`          | Display name                                  |
+| `password_hash` | PBKDF2-SHA256 hash produced by `hashPassword` |
+| `is_active`     | 0/1; inactive accounts cannot sign in         |
+
+### `user_sessions`
+
+Server-side record of signed user sessions. Only the SHA-256 hash of the session token is stored;
+the raw token lives in the signed, HttpOnly cookie. Each session is bound to one user and one
+active league.
+
+### `league_memberships` and `team_assignments`
+
+- `league_memberships (league_id, user_id, role)` — `role` is `owner`, `admin`, or `volunteer`.
+- `team_assignments (team_id, user_id)` — links club volunteers to the teams they can submit reports
+  for. Deleting a team or user removes the assignment.
+
+### `match_submissions`
+
+Club volunteer matchday reports, unique per `(match_id, team_id)`, kept separate from official data
+until reviewed. Stores proposed `home_score`, `away_score`, `status` (`pending`, `approved`,
+`rejected`), optional `review_note`, submitter/reviewer ids, and timestamps. Triggers verify the
+submitting team participates in the match. Approval sets the match completed with the reported
+score, replaces that team's `player_match_stats` rows, and marks the submission approved in one
+batch; rejection only records the note and status.
+
+### `match_submission_player_stats`
+
+Proposed player box-score rows for a submission, keyed by `(submission_id, player_id)`, mirroring
+the `player_match_stats` stat columns. They are copied into `player_match_stats` when the report is
+approved.
+
 ## Entity relationships
 
+- A **league** owns many **seasons**, **venues**, **teams**, **players**, **accounts**
+  (memberships), and **subscriptions** (columns on the league row).
 - A **season** has many **competitions**; each competition has many **competition teams** entries
   linking to **teams**, and many **matches**.
 - A **match** belongs to one competition, references a home **team**, an away **team**, and an
@@ -270,8 +330,11 @@ after the match is finished.
   optional shirt number.
 - A **match** has many **player match stats** rows, each linking one **player** and the **team**
   they played for in that match.
+- A **match** and **team** can have one **match submission** with many proposed player stats rows;
+  volunteers are linked to teams through **team assignments**.
 - **Teams** may reference a home **venue**.
 - `team_match_stats` is a view over completed **matches**, **competitions**, and **seasons**.
 
 Matches access their season through `competitions.season_id`; season-level scoring and tiebreaker
-settings therefore apply uniformly to every competition in that season.
+settings therefore apply uniformly to every competition in that season, and league scoping flows
+from seasons to competitions to matches and stats.

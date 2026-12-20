@@ -177,6 +177,7 @@ function renderTimeline(timeline: HTMLElement, items: TimelineItem[]): void {
 const root = document.querySelector<HTMLElement>("[data-live-match]");
 if (root) {
   const matchId = root.dataset.matchId ?? "";
+  const apiBase = root.dataset.apiBase ?? "";
   const scoreElement = root.querySelector<HTMLElement>("[data-live-score]");
   const statusElement = root.querySelector<HTMLElement>("[data-live-status]");
   const timelineElement = root.querySelector<HTMLElement>("[data-live-timeline]");
@@ -230,7 +231,7 @@ if (root) {
 
   const refresh = async () => {
     try {
-      const response = await fetch(`/api/public/matches/${matchId}/live`, {
+      const response = await fetch(`${apiBase}/api/public/matches/${matchId}/live`, {
         headers: { accept: "application/json" },
         cache: "no-store",
       });

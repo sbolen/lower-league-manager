@@ -9,10 +9,12 @@ Public pages include **Export CSV** links that preserve the page's current filte
 - `/table` → `/api/public/standings.csv?season=<slug>&competition=<slug>`
 - `/fixtures` → `/api/public/fixtures.csv?season=<slug>&team=<slug>&opponent=<slug>`
 - `/player-stats` → `/api/public/player-stats.csv?season=<slug>&competition=<slug>`
+- `/league-stats` → `/api/public/league-player-stats.csv?season=<slug>`
 - `/team-stats` → `/api/public/team-stats.csv?season=<slug>&competition=<slug>`
 
 These endpoints expose only public league data, accept the same query parameters as their pages,
-and send `cache-control: public, max-age=60`.
+and send `cache-control: public, max-age=60`. League-scoped public pages under `/l/<league-slug>/`
+prefix the same CSV and JSON paths with the league base path.
 
 ## Admin exports
 
@@ -30,9 +32,9 @@ competition plus club reference data:
 | Teams              | `/admin/export/teams.csv`        | Names, slugs, short names, home venues, notes               |
 | Venues             | `/admin/export/venues.csv`       | Names, slugs, addresses, notes                              |
 
-Admin exports require the signed-in admin session (the `/admin` middleware protects them) and are
-sent with `cache-control: no-store`. Files include admin-only fields such as notes, inactive
-players, and photo consent flags — keep them private.
+Admin exports require a signed-in league admin session (the `/admin` middleware protects them),
+are scoped to the signed-in league, and are sent with `cache-control: no-store`. Files include
+admin-only fields such as notes, inactive players, and photo consent flags — keep them private.
 
 ## Format details
 

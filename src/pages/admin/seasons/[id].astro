@@ -5,6 +5,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parseSeasonForm, type SeasonFormValues } from "../../../lib/admin-forms";
 import { dbFirst } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import {
   isUniqueConstraintError,
   parsePositiveInteger,
@@ -12,6 +13,7 @@ import {
 } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 const seasonId = parsePositiveInteger(Astro.params.id ?? "");
 
 if (seasonId === null) {
@@ -34,8 +36,9 @@ interface SeasonRow {
 const season = await dbFirst<SeasonRow>(
   db,
   `SELECT id, name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers
-   FROM seasons WHERE id = ?`,
+   FROM seasons WHERE id = ? AND league_id = ?`,
   seasonId,
+  leagueId,
 );
 
 if (!season) {
@@ -64,7 +67,10 @@ if (Astro.request.method === "POST") {
   const action = form.get("_action") === "delete" ? "delete" : "save";
 
   if (action === "delete") {
-    await db.prepare("DELETE FROM seasons WHERE id = ?").bind(seasonId).run();
+    await db
+      .prepare("DELETE FROM seasons WHERE id = ? AND league_id = ?")
+      .bind(seasonId, leagueId)
+      .run();
     return Astro.redirect(adminRedirectUrl("/admin/seasons", { notice: "Season deleted." }), 303);
   }
 
@@ -73,6 +79,7 @@ if (Astro.request.method === "POST") {
   errors = parsed.errors;
 
   if (errors.length === 0) {
+    values.slug = await ensureUniqueSlugForLeague(db, "seasons", values.slug, leagueId, seasonId);
     try {
       const update = db
         .prepare(
@@ -80,7 +87,7 @@ if (Astro.request.method === "POST") {
            SET name = ?, slug = ?, start_date = ?, end_date = ?, is_current = ?,
                points_win = ?, points_draw = ?, points_loss = ?, tiebreakers = ?,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE id = ?`,
+           WHERE id = ? AND league_id = ?`,
         )
         .bind(
           values.name,
@@ -93,12 +100,15 @@ if (Astro.request.method === "POST") {
           Number(values.points_loss),
           JSON.stringify(values.tiebreakers),
           seasonId,
+          leagueId,
         );
       const statements = values.is_current
         ? [
             db
-              .prepare("UPDATE seasons SET is_current = 0 WHERE is_current = 1 AND id <> ?")
-              .bind(seasonId),
+              .prepare(
+                "UPDATE seasons SET is_current = 0 WHERE league_id = ? AND is_current = 1 AND id <> ?",
+              )
+              .bind(leagueId, seasonId),
             update,
           ]
         : [update];

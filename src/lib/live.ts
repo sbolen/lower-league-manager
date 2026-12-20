@@ -85,6 +85,7 @@ export function getLiveEventLabel(event: Pick<LiveEventView, "eventType">): stri
 export async function getMatchLiveSnapshot(
   db: D1Database,
   matchId: number,
+  leagueId?: number,
 ): Promise<LiveMatchSnapshot | null> {
   const match = await dbFirst<{
     id: number;
@@ -134,8 +135,8 @@ export async function getMatchLiveSnapshot(
      JOIN teams at ON at.id = m.away_team_id
      LEFT JOIN venues v ON v.id = m.venue_id
      LEFT JOIN match_live_state ls ON ls.match_id = m.id
-     WHERE m.id = ?`,
-    matchId,
+     WHERE m.id = ?${leagueId === undefined ? "" : " AND s.league_id = ?"}`,
+    ...(leagueId === undefined ? [matchId] : [matchId, leagueId]),
   );
   if (!match) {
     return null;
@@ -230,7 +231,10 @@ export async function getMatchLiveSnapshot(
   };
 }
 
-export async function listLiveMatchSummaries(db: D1Database): Promise<LiveMatchSummary[]> {
+export async function listLiveMatchSummaries(
+  db: D1Database,
+  leagueId?: number,
+): Promise<LiveMatchSummary[]> {
   const rows = await dbAll<{
     id: number;
     competition_name: string;
@@ -249,9 +253,12 @@ export async function listLiveMatchSummaries(db: D1Database): Promise<LiveMatchS
      FROM match_live_state ls
      JOIN matches m ON m.id = ls.match_id
      JOIN competitions c ON c.id = m.competition_id
+     JOIN seasons s ON s.id = c.season_id
      JOIN teams ht ON ht.id = m.home_team_id
      JOIN teams at ON at.id = m.away_team_id
+     ${leagueId === undefined ? "" : "WHERE s.league_id = ?"}
      ORDER BY ls.started_at ASC, m.id ASC`,
+    ...(leagueId === undefined ? [] : [leagueId]),
   );
   return rows.map((row) => ({
     id: row.id,

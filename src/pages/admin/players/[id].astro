@@ -5,9 +5,11 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parsePlayerForm, type PlayerFormValues } from "../../../lib/admin-forms";
 import { dbFirst } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 const playerId = parsePositiveInteger(Astro.params.id ?? "");
 
 if (playerId === null) {
@@ -32,8 +34,9 @@ const player = await dbFirst<PlayerRow>(
   db,
   `SELECT id, first_name, last_name, display_name, slug, position, nationality,
           photo_url, photo_consent, bio, is_active
-   FROM players WHERE id = ?`,
+   FROM players WHERE id = ? AND league_id = ?`,
   playerId,
+  leagueId,
 );
 
 if (!player) {
@@ -62,7 +65,10 @@ if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
 
   if (form.get("_action") === "delete") {
-    await db.prepare("DELETE FROM players WHERE id = ?").bind(playerId).run();
+    await db
+      .prepare("DELETE FROM players WHERE id = ? AND league_id = ?")
+      .bind(playerId, leagueId)
+      .run();
     return Astro.redirect(adminRedirectUrl("/admin/players", { notice: "Player deleted." }), 303);
   }
 
@@ -71,6 +77,7 @@ if (Astro.request.method === "POST") {
   errors = parsed.errors;
 
   if (errors.length === 0) {
+    values.slug = await ensureUniqueSlugForLeague(db, "players", values.slug, leagueId, playerId);
     try {
       await db
         .prepare(
@@ -78,7 +85,7 @@ if (Astro.request.method === "POST") {
            SET first_name = ?, last_name = ?, display_name = ?, slug = ?, position = ?,
                nationality = ?, photo_url = ?, photo_consent = ?, bio = ?, is_active = ?,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE id = ?`,
+           WHERE id = ? AND league_id = ?`,
         )
         .bind(
           values.first_name,
@@ -92,6 +99,7 @@ if (Astro.request.method === "POST") {
           values.bio || null,
           values.is_active ? 1 : 0,
           playerId,
+          leagueId,
         )
         .run();
       return Astro.redirect(

@@ -4,14 +4,18 @@ import CompetitionForm from "../../../components/admin/CompetitionForm.astro";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { parseCompetitionForm, type CompetitionFormValues } from "../../../lib/admin-forms";
-import { dbAll } from "../../../lib/db";
+import { dbAll, dbFirst } from "../../../lib/db";
 import { competitionKindLabel, isUniqueConstraintError } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 
 const seasons = await dbAll<{ id: number; name: string; is_current: number }>(
   db,
-  "SELECT id, name, is_current FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+  `SELECT id, name, is_current FROM seasons
+   WHERE league_id = ?
+   ORDER BY is_current DESC, start_date DESC, name DESC`,
+  leagueId,
 );
 const defaultSeason = seasons.find((season) => season.is_current === 1) ?? seasons[0];
 
@@ -32,32 +36,42 @@ if (Astro.request.method === "POST") {
   errors = parsed.errors;
 
   if (errors.length === 0) {
-    try {
-      await db
-        .prepare(
-          `INSERT INTO competitions (season_id, name, slug, kind, description, display_order)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          Number(values.season_id),
-          values.name,
-          values.slug,
-          values.kind,
-          values.description || null,
-          Number(values.display_order),
-        )
-        .run();
-      return Astro.redirect(
-        adminRedirectUrl("/admin/competitions", { notice: "Competition created." }),
-        303,
-      );
-    } catch (error) {
-      console.error("Failed to create competition", error);
-      errors.push(
-        isUniqueConstraintError(error)
-          ? "A competition with that name or slug already exists in this season."
-          : "Could not save the competition. Please try again.",
-      );
+    const season = await dbFirst<{ id: number }>(
+      db,
+      "SELECT id FROM seasons WHERE id = ? AND league_id = ?",
+      Number(values.season_id),
+      leagueId,
+    );
+    if (!season) {
+      errors.push("Choose a season that belongs to this league.");
+    } else {
+      try {
+        await db
+          .prepare(
+            `INSERT INTO competitions (season_id, name, slug, kind, description, display_order)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            Number(values.season_id),
+            values.name,
+            values.slug,
+            values.kind,
+            values.description || null,
+            Number(values.display_order),
+          )
+          .run();
+        return Astro.redirect(
+          adminRedirectUrl("/admin/competitions", { notice: "Competition created." }),
+          303,
+        );
+      } catch (error) {
+        console.error("Failed to create competition", error);
+        errors.push(
+          isUniqueConstraintError(error)
+            ? "A competition with that name or slug already exists in this season."
+            : "Could not save the competition. Please try again.",
+        );
+      }
     }
   }
 }
@@ -82,7 +96,9 @@ const competitions = await dbAll<{
      (SELECT COUNT(*) FROM matches m WHERE m.competition_id = c.id) AS match_count
    FROM competitions c
    JOIN seasons s ON s.id = c.season_id
+   WHERE s.league_id = ?
    ORDER BY s.start_date DESC, s.name, c.display_order, c.name`,
+  leagueId,
 );
 ---
 

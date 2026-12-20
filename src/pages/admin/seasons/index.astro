@@ -5,6 +5,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { adminRedirectUrl } from "../../../lib/admin";
 import { emptySeasonFormValues, parseSeasonForm } from "../../../lib/admin-forms";
 import { dbAll } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import {
   isUniqueConstraintError,
   parseTiebreakersJson,
@@ -12,6 +13,7 @@ import {
 } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 let errors: string[] = [];
 let values = emptySeasonFormValues();
 
@@ -22,14 +24,16 @@ if (Astro.request.method === "POST") {
   errors = parsed.errors;
 
   if (errors.length === 0) {
+    values.slug = await ensureUniqueSlugForLeague(db, "seasons", values.slug, leagueId);
     try {
       const insert = db
         .prepare(
           `INSERT INTO seasons
-             (name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (league_id, name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
+          leagueId,
           values.name,
           values.slug,
           values.start_date || null,
@@ -41,7 +45,12 @@ if (Astro.request.method === "POST") {
           JSON.stringify(values.tiebreakers),
         );
       const statements = values.is_current
-        ? [db.prepare("UPDATE seasons SET is_current = 0 WHERE is_current = 1").bind(), insert]
+        ? [
+            db
+              .prepare("UPDATE seasons SET is_current = 0 WHERE league_id = ? AND is_current = 1")
+              .bind(leagueId),
+            insert,
+          ]
         : [insert];
       await db.batch(statements);
       return Astro.redirect(adminRedirectUrl("/admin/seasons", { notice: "Season created." }), 303);
@@ -71,7 +80,9 @@ const seasons = await dbAll<{
   db,
   `SELECT id, name, slug, start_date, end_date, is_current, points_win, points_draw, points_loss, tiebreakers
    FROM seasons
+   WHERE league_id = ?
    ORDER BY is_current DESC, start_date DESC, name DESC`,
+  leagueId,
 );
 ---
 

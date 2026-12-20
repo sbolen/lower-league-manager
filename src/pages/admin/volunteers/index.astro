@@ -1,0 +1,274 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { hashPassword } from "../../../lib/security";
+import { roleLabel } from "../../../lib/tenancy";
+import { isUniqueConstraintError, parsePositiveInteger, textValue } from "../../../lib/validation";
+
+const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
+
+const teams = await dbAll<{ id: number; name: string }>(
+  db,
+  "SELECT id, name FROM teams WHERE league_id = ? ORDER BY name",
+  leagueId,
+);
+
+let errors: string[] = [];
+let values = { name: "", email: "", role: "volunteer" };
+let selectedTeamIds = new Set<number>();
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const name = textValue(form.get("name"));
+  const email = textValue(form.get("email")).toLowerCase();
+  const password = String(form.get("password") ?? "");
+  const role = form.get("role") === "admin" ? "admin" : "volunteer";
+  const teamIds = form
+    .getAll("team_ids")
+    .map((value) => parsePositiveInteger(String(value)))
+    .filter((value): value is number => value !== null);
+  values = { name, email, role };
+  selectedTeamIds = new Set(teamIds);
+
+  if (!name) {
+    errors.push("Enter the person's name.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errors.push("Enter a valid email address.");
+  }
+  if (password.length < 8) {
+    errors.push("Give the account a temporary password with at least 8 characters.");
+  }
+  const validTeamIds = new Set(teams.map((team) => team.id));
+  if (teamIds.some((id) => !validTeamIds.has(id))) {
+    errors.push("One of the selected teams no longer exists in this league.");
+  }
+  if (role === "volunteer" && teamIds.length === 0) {
+    errors.push("Assign a club volunteer to at least one team.");
+  }
+
+  if (errors.length === 0) {
+    try {
+      const existing = await dbFirst<{ id: number }>(
+        db,
+        "SELECT id FROM users WHERE email = ? COLLATE NOCASE",
+        email,
+      );
+      if (existing) {
+        errors.push("An account with that email already exists.");
+      } else {
+        const now = new Date().toISOString();
+        const passwordHash = await hashPassword(password);
+        const userResult = await db
+          .prepare(
+            `INSERT INTO users (email, name, password_hash, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .bind(email, name, passwordHash, now, now)
+          .run();
+        const userId = Number(userResult.meta.last_row_id);
+        const statements: D1PreparedStatement[] = [
+          db
+            .prepare("INSERT INTO league_memberships (league_id, user_id, role) VALUES (?, ?, ?)")
+            .bind(leagueId, userId, role),
+          ...(role === "volunteer"
+            ? [...new Set(teamIds)].map((teamId) =>
+                db
+                  .prepare("INSERT INTO team_assignments (team_id, user_id) VALUES (?, ?)")
+                  .bind(teamId, userId),
+              )
+            : []),
+        ];
+        await db.batch(statements);
+        return Astro.redirect(
+          adminRedirectUrl("/admin/volunteers", {
+            notice: `${name} can now sign in as ${roleLabel(role).toLowerCase()}.`,
+          }),
+          303,
+        );
+      }
+    } catch (error) {
+      console.error("Failed to create league user", error);
+      errors.push(
+        isUniqueConstraintError(error)
+          ? "An account with that email already exists."
+          : "Could not create the account. Please try again.",
+      );
+    }
+  }
+}
+
+const members = await dbAll<{
+  user_id: number;
+  name: string;
+  email: string;
+  role: string;
+  is_active: number;
+  teams: string | null;
+}>(
+  db,
+  `SELECT u.id AS user_id, u.name, u.email, lm.role, u.is_active,
+          GROUP_CONCAT(t.name, ', ') AS teams
+   FROM league_memberships lm
+   JOIN users u ON u.id = lm.user_id
+   LEFT JOIN team_assignments ta ON ta.user_id = u.id
+   LEFT JOIN teams t ON t.id = ta.team_id AND t.league_id = lm.league_id
+   WHERE lm.league_id = ?
+   GROUP BY u.id, u.name, u.email, lm.role, u.is_active
+   ORDER BY CASE lm.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.name`,
+  leagueId,
+);
+---
+
+<AdminLayout title="Volunteers" active="volunteers">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Volunteers &amp; access</h1>
+      <p>
+        Create accounts for league staff and club volunteers. Volunteers only see their assigned
+        teams and submit matchday scores and box scores for league review.
+      </p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <details class="panel" open={errors.length > 0}>
+      <summary>Add a league account</summary>
+      <form class="admin-form" method="post">
+        {errors.length > 0 && (
+          <div class="banner banner-error" role="alert">
+            <ul>
+              {errors.map((message) => (
+                <li>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Name</label>
+            <input
+              class="form-control"
+              id="name"
+              name="name"
+              type="text"
+              required
+              value={values.name}
+            />
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input
+              class="form-control"
+              id="email"
+              name="email"
+              type="email"
+              required
+              value={values.email}
+              autocomplete="off"
+            />
+          </div>
+          <div class="field">
+            <label for="password">Temporary password</label>
+            <input
+              class="form-control"
+              id="password"
+              name="password"
+              type="password"
+              required
+              minlength="8"
+              autocomplete="new-password"
+            />
+            <span class="hint">At least 8 characters. Share it with them securely.</span>
+          </div>
+          <div class="field">
+            <label for="role">Role</label>
+            <select class="form-control" id="role" name="role">
+              <option value="volunteer" selected={values.role === "volunteer"}>
+                Club volunteer
+              </option>
+              <option value="admin" selected={values.role === "admin"}>
+                League admin
+              </option>
+            </select>
+          </div>
+        </div>
+        <fieldset class="fieldset">
+          <legend>Assigned club teams (for volunteers)</legend>
+          {teams.length === 0 ? (
+            <p class="empty-state">
+              Add <a href="/admin/teams">teams</a> first so you can assign volunteers to clubs.
+            </p>
+          ) : (
+            <div class="form-grid">
+              {teams.map((team) => (
+                <label class="checkbox-inline">
+                  <input
+                    type="checkbox"
+                    name="team_ids"
+                    value={String(team.id)}
+                    checked={selectedTeamIds.has(team.id)}
+                  />
+                  {team.name}
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">
+            Create account
+          </button>
+        </div>
+      </form>
+    </details>
+
+    <section aria-labelledby="account-list-heading">
+      <h2 id="account-list-heading">League accounts</h2>
+      {members.length === 0 ? (
+        <p class="empty-state">No accounts yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table" aria-label="League accounts">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Assigned teams</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions">
+                  Manage
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/volunteers/${member.user_id}`}>{member.name}</a>
+                  </td>
+                  <td>{member.email}</td>
+                  <td>{roleLabel(member.role)}</td>
+                  <td>{member.teams ?? "—"}</td>
+                  <td>{member.is_active === 1 ? "Active" : "Inactive"}</td>
+                  <td class="actions">
+                    <a
+                      class="btn btn-secondary btn-small"
+                      href={`/admin/volunteers/${member.user_id}`}
+                    >
+                      Edit
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</AdminLayout>

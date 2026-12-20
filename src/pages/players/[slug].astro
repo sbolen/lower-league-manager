@@ -6,7 +6,9 @@ import { getCountryFlag, getCountryName } from "../../lib/countries";
 import { getPublicPlayerBySlug } from "../../lib/public-data";
 
 const db = env.DB;
-const profile = await getPublicPlayerBySlug(db, Astro.params.slug ?? "");
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const profile = await getPublicPlayerBySlug(db, Astro.params.slug ?? "", leagueId);
 if (!profile) {
   Astro.response.status = 404;
 }
@@ -26,7 +28,7 @@ if (!profile) {
         </div>
       </div>
       <p class="empty-state">
-        <a href="/players">Browse all players</a>.
+        <a href={`${basePath}/players`}>Browse all players</a>.
       </p>
     </>
   ) : (
@@ -36,7 +38,7 @@ if (!profile) {
           <h1 class="page-title">{profile.name}</h1>
           <p>{profile.position ? `Position: ${profile.position}` : "Player profile"}</p>
         </div>
-        <a class="btn btn-secondary" href="/players">
+        <a class="btn btn-secondary" href={`${basePath}/players`}>
           Back to players
         </a>
       </div>
@@ -102,7 +104,7 @@ if (!profile) {
                         )}
                       </td>
                       <td data-sort-value={entry.teamName.toLowerCase()}>
-                        <a href={`/teams/${entry.teamSlug}?season=${entry.seasonSlug}`}>
+                        <a href={`${basePath}/teams/${entry.teamSlug}?season=${entry.seasonSlug}`}>
                           {entry.teamName}
                         </a>
                       </td>
@@ -116,7 +118,8 @@ if (!profile) {
             </div>
           )}
           <p class="hint">
-            <a href="/player-stats">View season player statistics</a>
+            <a href={`${basePath}/player-stats`}>View season player statistics</a> ·{" "}
+            <a href={`${basePath}/league-stats`}>League stats</a>
           </p>
         </section>
       </div>

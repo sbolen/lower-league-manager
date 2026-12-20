@@ -4,6 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import {
   clearLoginFailures,
   createAdminSession,
+  createUserSession,
   getLoginIdentifier,
   isLoginRateLimited,
   MAX_FAILED_LOGINS,
@@ -11,51 +12,125 @@ import {
   recordLoginFailure,
   serializeSessionCookie,
 } from "../../lib/auth";
+import { dbFirst } from "../../lib/db";
 import { verifyPassword } from "../../lib/security";
+import { homePathForRole, listLeaguesForUser } from "../../lib/tenancy";
 
 let error: string | null = null;
+let emailValue = "";
+const nextParam = Astro.url.searchParams.get("next") ?? "";
+
+function safeNext(role: "owner" | "admin" | "volunteer", next: string): string {
+  if (next.startsWith("/club") && role === "volunteer") {
+    return next;
+  }
+  if (next.startsWith("/admin") && role !== "volunteer" && next !== "/admin/login") {
+    return next;
+  }
+  return homePathForRole(role);
+}
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
-  const password = typeof form.get("password") === "string" ? String(form.get("password")) : "";
+  const legacyPassword = form.get("legacy_password");
   const db = env.DB;
   const identifier = await getLoginIdentifier(Astro.request.headers);
-  const configured = Boolean(env.ADMIN_PASSWORD_HASH && env.SESSION_SECRET);
+  const secret = env.SESSION_SECRET ?? "";
 
-  if (!configured) {
-    Astro.response.status = 500;
-    error =
-      "Admin sign-in is not configured yet. Add ADMIN_PASSWORD_HASH and SESSION_SECRET to .dev.vars (local) or Worker secrets (production).";
-  } else if (await isLoginRateLimited(db, identifier)) {
-    Astro.response.status = 429;
-    Astro.response.headers.set("Retry-After", String(LOGIN_WINDOW_MINUTES * 60));
-    error = `Too many failed sign-in attempts. Wait about ${LOGIN_WINDOW_MINUTES} minutes and try again.`;
-  } else if (!password) {
-    Astro.response.status = 400;
-    error = "Enter the admin password.";
-  } else if (!(await verifyPassword(password, env.ADMIN_PASSWORD_HASH))) {
-    await recordLoginFailure(db, identifier);
-    Astro.response.status = 401;
-    const remainingMessage = `Incorrect password. After ${MAX_FAILED_LOGINS} failed attempts, sign-in is paused for ${LOGIN_WINDOW_MINUTES} minutes.`;
-    error = remainingMessage;
+  if (legacyPassword !== null) {
+    const configured = Boolean(env.ADMIN_PASSWORD_HASH && secret);
+    if (!configured) {
+      Astro.response.status = 500;
+      error =
+        "Deployment admin sign-in is not configured. Add ADMIN_PASSWORD_HASH and SESSION_SECRET to .dev.vars or Worker secrets.";
+    } else if (await isLoginRateLimited(db, identifier)) {
+      Astro.response.status = 429;
+      Astro.response.headers.set("Retry-After", String(LOGIN_WINDOW_MINUTES * 60));
+      error = `Too many failed sign-in attempts. Wait about ${LOGIN_WINDOW_MINUTES} minutes and try again.`;
+    } else if (!legacyPassword || typeof legacyPassword !== "string") {
+      Astro.response.status = 400;
+      error = "Enter the deployment admin password.";
+    } else if (!(await verifyPassword(legacyPassword, env.ADMIN_PASSWORD_HASH))) {
+      await recordLoginFailure(db, identifier);
+      Astro.response.status = 401;
+      error = `Incorrect password. After ${MAX_FAILED_LOGINS} failed attempts, sign-in is paused for ${LOGIN_WINDOW_MINUTES} minutes.`;
+    } else {
+      await clearLoginFailures(db, identifier);
+      const { cookieValue } = await createAdminSession(db, secret);
+      const headers = new Headers();
+      headers.set("Location", "/admin");
+      headers.set(
+        "Set-Cookie",
+        serializeSessionCookie(cookieValue, { secure: Astro.url.protocol === "https:" }),
+      );
+      return new Response(null, { status: 303, headers });
+    }
   } else {
-    await clearLoginFailures(db, identifier);
-    const { cookieValue } = await createAdminSession(db, env.SESSION_SECRET);
-    const headers = new Headers();
-    headers.set("Location", "/admin");
-    headers.set(
-      "Set-Cookie",
-      serializeSessionCookie(cookieValue, { secure: Astro.url.protocol === "https:" }),
-    );
-    return new Response(null, { status: 303, headers });
+    const email = String(form.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    const password = String(form.get("password") ?? "");
+    emailValue = email;
+
+    if (!secret) {
+      Astro.response.status = 500;
+      error = "Sign-in is not configured yet. Add SESSION_SECRET to .dev.vars or Worker secrets.";
+    } else if (await isLoginRateLimited(db, identifier)) {
+      Astro.response.status = 429;
+      Astro.response.headers.set("Retry-After", String(LOGIN_WINDOW_MINUTES * 60));
+      error = `Too many failed sign-in attempts. Wait about ${LOGIN_WINDOW_MINUTES} minutes and try again.`;
+    } else if (!email || !password) {
+      Astro.response.status = 400;
+      error = "Enter your email and password.";
+    } else {
+      const user = await dbFirst<{
+        id: number;
+        email: string;
+        password_hash: string;
+        is_active: number;
+      }>(
+        db,
+        "SELECT id, email, password_hash, is_active FROM users WHERE email = ? COLLATE NOCASE",
+        email,
+      );
+      const valid =
+        user !== null &&
+        user.is_active === 1 &&
+        (await verifyPassword(password, user.password_hash));
+      if (!valid || !user) {
+        await recordLoginFailure(db, identifier);
+        Astro.response.status = 401;
+        error = "Incorrect email or password.";
+      } else {
+        await clearLoginFailures(db, identifier);
+        const memberships = await listLeaguesForUser(db, user.id);
+        const primary = memberships[0];
+        if (!primary) {
+          Astro.response.status = 403;
+          error =
+            "This account is not assigned to a league yet. Ask your league administrator for access.";
+        } else {
+          const { cookieValue } = await createUserSession(db, secret, user.id, primary.league.id);
+          const headers = new Headers();
+          headers.set("Location", safeNext(primary.role, nextParam));
+          headers.set(
+            "Set-Cookie",
+            serializeSessionCookie(cookieValue, { secure: Astro.url.protocol === "https:" }),
+          );
+          return new Response(null, { status: 303, headers });
+        }
+      }
+    }
   }
 }
+
+const legacyConfigured = Boolean(env.ADMIN_PASSWORD_HASH);
 ---
 
-<BaseLayout title="Admin sign in" description="Sign in to manage Lower League Manager data.">
+<BaseLayout title="Sign in" description="Sign in to manage your league on Lower League Manager.">
   <section class="auth-card" aria-labelledby="login-heading">
-    <h1 id="login-heading">Admin sign in</h1>
-    <p>Manage seasons, teams, players, fixtures, and results.</p>
+    <h1 id="login-heading">Sign in</h1>
+    <p>League administrators and club volunteers sign in here.</p>
     {error && (
       <p class="banner banner-error" role="alert">
         {error}
@@ -63,7 +138,20 @@ if (Astro.request.method === "POST") {
     )}
     <form class="stack" method="post" action="/admin/login">
       <div class="field">
-        <label for="password">Admin password</label>
+        <label for="email">Email</label>
+        <input
+          class="form-control"
+          id="email"
+          name="email"
+          type="email"
+          required
+          value={emailValue}
+          autocomplete="email"
+          autofocus
+        />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
         <input
           class="form-control"
           id="password"
@@ -71,14 +159,43 @@ if (Astro.request.method === "POST") {
           type="password"
           required
           autocomplete="current-password"
-          autofocus
         />
       </div>
       <div class="form-actions">
         <button class="btn btn-primary" type="submit">
           Sign in
         </button>
+        <a class="btn btn-secondary" href="/signup">
+          Create a league
+        </a>
       </div>
     </form>
+
+    {legacyConfigured && (
+      <details class="stack" style="margin-top: 1.25rem;">
+        <summary>Deployment admin sign-in</summary>
+        <p class="hint">
+          For single-league installs that still use the deployment-wide admin password.
+        </p>
+        <form class="stack" method="post" action="/admin/login">
+          <div class="field">
+            <label for="legacy_password">Deployment admin password</label>
+            <input
+              class="form-control"
+              id="legacy_password"
+              name="legacy_password"
+              type="password"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-secondary" type="submit">
+              Sign in as deployment admin
+            </button>
+          </div>
+        </form>
+      </details>
+    )}
   </section>
 </BaseLayout>

@@ -6,14 +6,19 @@ import { dbAll, dbFirst } from "../../../lib/db";
 import { parseNonNegativeInteger, parsePositiveInteger } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 
 const seasons = await dbAll<{ id: number; name: string; is_current: number }>(
   db,
-  "SELECT id, name, is_current FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+  `SELECT id, name, is_current FROM seasons
+   WHERE league_id = ?
+   ORDER BY is_current DESC, start_date DESC, name DESC`,
+  leagueId,
 );
 const teams = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM teams ORDER BY name",
+  "SELECT id, name FROM teams WHERE league_id = ? ORDER BY name",
+  leagueId,
 );
 
 function resolveSeasonId(raw: string | null): number | null {
@@ -45,6 +50,27 @@ if (Astro.request.method === "POST") {
   if (seasonId === null || teamId === null || playerId === null) {
     return Astro.redirect(
       adminRedirectUrl("/admin/rosters", { error: "Choose a season, team, and player." }),
+      303,
+    );
+  }
+
+  const owned =
+    (await dbFirst<{ id: number }>(
+      db,
+      `SELECT s.id FROM seasons s
+       JOIN teams t ON t.id = ? AND t.league_id = s.league_id
+       JOIN players p ON p.id = ? AND p.league_id = s.league_id
+       WHERE s.id = ? AND s.league_id = ?`,
+      teamId,
+      playerId,
+      seasonId,
+      leagueId,
+    )) !== null;
+  if (!owned) {
+    return Astro.redirect(
+      adminRedirectUrl("/admin/rosters", {
+        error: "Choose a season, team, and player in this league.",
+      }),
       303,
     );
   }
@@ -144,10 +170,11 @@ const roster =
         `SELECT sm.player_id, sm.shirt_number, p.first_name, p.last_name, p.display_name, p.position
          FROM squad_members sm
          JOIN players p ON p.id = sm.player_id
-         WHERE sm.season_id = ? AND sm.team_id = ?
+         WHERE sm.season_id = ? AND sm.team_id = ? AND p.league_id = ?
          ORDER BY sm.shirt_number IS NULL, sm.shirt_number, p.last_name, p.first_name`,
         selectedSeasonId,
         selectedTeamId,
+        leagueId,
       )
     : [];
 
@@ -163,10 +190,12 @@ const availablePlayers =
         db,
         `SELECT p.id, p.first_name, p.last_name, p.display_name, p.position
          FROM players p
-         WHERE p.id NOT IN (
-           SELECT player_id FROM squad_members WHERE season_id = ? AND team_id = ?
-         )
+         WHERE p.league_id = ?
+           AND p.id NOT IN (
+             SELECT player_id FROM squad_members WHERE season_id = ? AND team_id = ?
+           )
          ORDER BY p.last_name, p.first_name`,
+        leagueId,
         selectedSeasonId,
         selectedTeamId,
       )

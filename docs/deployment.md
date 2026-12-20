@@ -45,12 +45,17 @@ Local development does not require a Cloudflare account. You need one for the st
 
 ## 2. Create production secrets
 
-Admin sign-in needs two secrets:
+League accounts sign in with email/password and need one secret:
 
-- `ADMIN_PASSWORD_HASH` — PBKDF2 hash of the admin password
 - `SESSION_SECRET` — random secret used to sign session cookies
 
-Generate both and save them to a local `.secrets` file (ignored by git):
+Legacy single-deployment admin sign-in also needs:
+
+- `ADMIN_PASSWORD_HASH` — PBKDF2 hash of the deployment admin password (signs in as owner of the
+  seeded Default League)
+
+It also acts as the seed for `SESSION_SECRET`. Generate both and save them to a local `.secrets`
+file (ignored by git):
 
 ```sh
 node scripts/hash-admin-password.mjs "choose-a-long-production-password" > .secrets
@@ -58,8 +63,19 @@ node scripts/hash-admin-password.mjs "choose-a-long-production-password" > .secr
 
 Check that `.secrets` contains the two variable lines and never commit it. Use a different,
 stronger password than your local development password. If you change `ADMIN_PASSWORD_HASH`
-later, redeploy with the new `.secrets`. Changing `SESSION_SECRET` signs out all existing admin
-sessions.
+later, redeploy with the new `.secrets`. Changing `SESSION_SECRET` signs out all existing sessions.
+
+Optional Stripe billing secrets (for paid league subscriptions; the app still runs trials without
+them):
+
+- `STRIPE_SECRET_KEY` — Stripe secret API key
+- `STRIPE_PRICE_ID` — recurring price for the league plan
+- `STRIPE_WEBHOOK_SECRET` — signing secret for `https://<your-domain>/api/billing/webhook`
+
+Point the Stripe webhook at `https://<your-domain>/api/billing/webhook` and subscribe it to
+`checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted`, and `invoice.payment_failed`. See
+[league-platform.md](./league-platform.md) for subscription states and gating.
 
 `cf deploy --secrets-file` accepts dotenv format; comment lines are ignored. If your password or
 secret contains a `$`, escape it as `\$` in the dotenv file or use a JSON secrets file instead.

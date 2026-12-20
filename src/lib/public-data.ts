@@ -9,6 +9,7 @@ import {
   type PlayerSeasonStats,
   type StandingsRow,
 } from "./stats";
+import { DEFAULT_LEAGUE_ID } from "./tenancy";
 import { parseTiebreakersJson, type TiebreakerKey } from "./validation";
 
 export interface PublicSeason {
@@ -60,6 +61,7 @@ export interface PublicMatch extends MatchInput {
 }
 
 export interface PublicContext {
+  leagueId: number;
   seasons: PublicSeason[];
   season: PublicSeason | null;
   competitions: PublicCompetition[];
@@ -248,21 +250,27 @@ export function getDisplayName(player: {
   return preferred || `${player.first_name} ${player.last_name}`.trim();
 }
 
-export async function listPublicSeasons(db: D1Database): Promise<PublicSeason[]> {
+export async function listPublicSeasons(
+  db: D1Database,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PublicSeason[]> {
   return dbAll<PublicSeason>(
     db,
     `SELECT id, name, slug, start_date, end_date, is_current,
             points_win, points_draw, points_loss, tiebreakers
      FROM seasons
+     WHERE league_id = ?
      ORDER BY is_current DESC, start_date DESC, name DESC`,
+    leagueId,
   );
 }
 
 export async function resolveSeasonBySlug(
   db: D1Database,
   slug: string | null,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<PublicSeason | null> {
-  const seasons = await listPublicSeasons(db);
+  const seasons = await listPublicSeasons(db, leagueId);
   return (
     (slug ? seasons.find((season) => season.slug === slug) : undefined) ??
     seasons.find((season) => season.is_current === 1) ??
@@ -285,8 +293,12 @@ export async function listPublicCompetitions(
   );
 }
 
-export async function resolvePublicContext(db: D1Database, url: URL): Promise<PublicContext> {
-  const seasons = await listPublicSeasons(db);
+export async function resolvePublicContext(
+  db: D1Database,
+  url: URL,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PublicContext> {
+  const seasons = await listPublicSeasons(db, leagueId);
   const requestedSeason = url.searchParams.get("season");
   const season =
     (requestedSeason ? seasons.find((entry) => entry.slug === requestedSeason) : undefined) ??
@@ -302,16 +314,21 @@ export async function resolvePublicContext(db: D1Database, url: URL): Promise<Pu
     competitions.find((entry) => entry.kind === "league") ??
     competitions[0] ??
     null;
-  return { seasons, season, competitions, competition };
+  return { leagueId, seasons, season, competitions, competition };
 }
 
-export async function listPublicTeams(db: D1Database): Promise<PublicTeam[]> {
+export async function listPublicTeams(
+  db: D1Database,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PublicTeam[]> {
   return dbAll<PublicTeam>(
     db,
     `SELECT t.id, t.name, t.slug, t.short_name, v.name AS home_venue_name
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
+     WHERE t.league_id = ?
      ORDER BY t.name`,
+    leagueId,
   );
 }
 
@@ -356,33 +373,22 @@ export async function listSeasonMatches(db: D1Database, seasonId: number): Promi
   return rows.map(mapMatchRow);
 }
 
-export async function listPlayerMatchStatsForCompetition(
-  db: D1Database,
-  competitionId: number,
-): Promise<PlayerMatchStatsInput[]> {
-  const rows = await dbAll<{
-    match_id: number;
-    player_id: number;
-    team_id: number;
-    started: number;
-    minutes_played: number;
-    goals: number;
-    assists: number;
-    yellow_cards: number;
-    red_cards: number;
-    clean_sheet: number;
-    goals_conceded: number;
-  }>(
-    db,
-    `SELECT pms.match_id, pms.player_id, pms.team_id, pms.started, pms.minutes_played,
-            pms.goals, pms.assists, pms.yellow_cards, pms.red_cards, pms.clean_sheet,
-            pms.goals_conceded
-     FROM player_match_stats pms
-     JOIN matches m ON m.id = pms.match_id
-     WHERE m.competition_id = ?`,
-    competitionId,
-  );
-  return rows.map((row) => ({
+interface PlayerMatchStatsRow {
+  match_id: number;
+  player_id: number;
+  team_id: number;
+  started: number;
+  minutes_played: number;
+  goals: number;
+  assists: number;
+  yellow_cards: number;
+  red_cards: number;
+  clean_sheet: number;
+  goals_conceded: number;
+}
+
+function mapPlayerMatchStatsRow(row: PlayerMatchStatsRow): PlayerMatchStatsInput {
+  return {
     matchId: row.match_id,
     playerId: row.player_id,
     teamId: row.team_id,
@@ -394,7 +400,43 @@ export async function listPlayerMatchStatsForCompetition(
     redCards: row.red_cards,
     cleanSheet: row.clean_sheet,
     goalsConceded: row.goals_conceded,
-  }));
+  };
+}
+
+const PLAYER_MATCH_STATS_COLUMNS = `pms.match_id, pms.player_id, pms.team_id, pms.started,
+  pms.minutes_played, pms.goals, pms.assists, pms.yellow_cards, pms.red_cards,
+  pms.clean_sheet, pms.goals_conceded`;
+
+export async function listPlayerMatchStatsForCompetition(
+  db: D1Database,
+  competitionId: number,
+): Promise<PlayerMatchStatsInput[]> {
+  const rows = await dbAll<PlayerMatchStatsRow>(
+    db,
+    `SELECT ${PLAYER_MATCH_STATS_COLUMNS}
+     FROM player_match_stats pms
+     JOIN matches m ON m.id = pms.match_id
+     WHERE m.competition_id = ?`,
+    competitionId,
+  );
+  return rows.map(mapPlayerMatchStatsRow);
+}
+
+/** Box-score rows across every competition in a season (league-wide stats). */
+export async function listPlayerMatchStatsForSeason(
+  db: D1Database,
+  seasonId: number,
+): Promise<PlayerMatchStatsInput[]> {
+  const rows = await dbAll<PlayerMatchStatsRow>(
+    db,
+    `SELECT ${PLAYER_MATCH_STATS_COLUMNS}
+     FROM player_match_stats pms
+     JOIN matches m ON m.id = pms.match_id
+     JOIN competitions c ON c.id = m.competition_id
+     WHERE c.season_id = ?`,
+    seasonId,
+  );
+  return rows.map(mapPlayerMatchStatsRow);
 }
 
 export async function getStandingsForCompetition(
@@ -428,13 +470,12 @@ export async function getStandingsForCompetition(
   });
 }
 
-export async function getPlayerStatsForCompetition(
+async function buildPlayerStatsViewRows(
   db: D1Database,
-  _season: PublicSeason,
-  competition: PublicCompetition,
+  matches: PublicMatch[],
+  stats: PlayerMatchStatsInput[],
+  leagueId: number,
 ): Promise<PlayerStatsViewRow[]> {
-  const matches = await listCompetitionMatches(db, competition.id);
-  const stats = await listPlayerMatchStatsForCompetition(db, competition.id);
   const aggregates = calculatePlayerSeasonStats({ matches, stats });
 
   const players = await dbAll<{
@@ -444,10 +485,17 @@ export async function getPlayerStatsForCompetition(
     display_name: string | null;
     slug: string;
     position: string | null;
-  }>(db, "SELECT id, first_name, last_name, display_name, slug, position FROM players");
+  }>(
+    db,
+    `SELECT id, first_name, last_name, display_name, slug, position
+     FROM players
+     WHERE league_id = ?`,
+    leagueId,
+  );
   const teams = await dbAll<{ id: number; name: string; slug: string }>(
     db,
-    "SELECT id, name, slug FROM teams",
+    "SELECT id, name, slug FROM teams WHERE league_id = ?",
+    leagueId,
   );
   const playerById = new Map(players.map((player) => [player.id, player]));
   const teamById = new Map(teams.map((team) => [team.id, team]));
@@ -476,7 +524,35 @@ export async function getPlayerStatsForCompetition(
   return rows;
 }
 
-export async function listAllActivePlayers(db: D1Database): Promise<PublicPlayer[]> {
+export async function getPlayerStatsForCompetition(
+  db: D1Database,
+  _season: PublicSeason,
+  competition: PublicCompetition,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PlayerStatsViewRow[]> {
+  const matches = await listCompetitionMatches(db, competition.id);
+  const stats = await listPlayerMatchStatsForCompetition(db, competition.id);
+  return buildPlayerStatsViewRows(db, matches, stats, leagueId);
+}
+
+/**
+ * League-wide player totals across every competition in a season, so a league
+ * can rank all players from all teams in one table.
+ */
+export async function getPlayerStatsForSeason(
+  db: D1Database,
+  season: PublicSeason,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PlayerStatsViewRow[]> {
+  const matches = await listSeasonMatches(db, season.id);
+  const stats = await listPlayerMatchStatsForSeason(db, season.id);
+  return buildPlayerStatsViewRows(db, matches, stats, leagueId);
+}
+
+export async function listAllActivePlayers(
+  db: D1Database,
+  leagueId = DEFAULT_LEAGUE_ID,
+): Promise<PublicPlayer[]> {
   const rows = await dbAll<{
     id: number;
     first_name: string;
@@ -490,8 +566,9 @@ export async function listAllActivePlayers(db: D1Database): Promise<PublicPlayer
     db,
     `SELECT id, first_name, last_name, display_name, slug, position, photo_url, photo_consent
      FROM players
-     WHERE is_active = 1
+     WHERE is_active = 1 AND league_id = ?
      ORDER BY last_name, first_name`,
+    leagueId,
   );
   return rows.map((row) => ({
     id: row.id,
@@ -505,6 +582,7 @@ export async function listAllActivePlayers(db: D1Database): Promise<PublicPlayer
 export async function listSquadRostersForSeason(
   db: D1Database,
   seasonId: number | null,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<TeamRoster[]> {
   if (seasonId === null) {
     return [];
@@ -514,15 +592,18 @@ export async function listSquadRostersForSeason(
     `SELECT DISTINCT t.id, t.name, t.slug, t.short_name, v.name AS home_venue_name
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
-     WHERE t.id IN (
-       SELECT ct.team_id
-       FROM competition_teams ct
-       JOIN competitions c ON c.id = ct.competition_id
-       WHERE c.season_id = ?
-     ) OR t.id IN (
-       SELECT sm.team_id FROM squad_members sm WHERE sm.season_id = ?
+     WHERE t.league_id = ? AND (
+       t.id IN (
+         SELECT ct.team_id
+         FROM competition_teams ct
+         JOIN competitions c ON c.id = ct.competition_id
+         WHERE c.season_id = ?
+       ) OR t.id IN (
+         SELECT sm.team_id FROM squad_members sm WHERE sm.season_id = ?
+       )
      )
      ORDER BY t.name`,
+    leagueId,
     seasonId,
     seasonId,
   );
@@ -543,9 +624,10 @@ export async function listSquadRostersForSeason(
             p.slug, p.position, p.photo_url, p.photo_consent
      FROM squad_members sm
      JOIN players p ON p.id = sm.player_id
-     WHERE sm.season_id = ? AND p.is_active = 1
+     WHERE sm.season_id = ? AND p.is_active = 1 AND p.league_id = ?
      ORDER BY sm.shirt_number IS NULL, sm.shirt_number, p.last_name, p.first_name`,
     seasonId,
+    leagueId,
   );
   const byTeam = new Map<number, RosterMember[]>();
   for (const member of members) {
@@ -566,6 +648,7 @@ export async function listSquadRostersForSeason(
 export async function getPublicPlayerBySlug(
   db: D1Database,
   slug: string,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<PublicPlayerProfile | null> {
   const player = await dbFirst<{
     id: number;
@@ -583,8 +666,9 @@ export async function getPublicPlayerBySlug(
     `SELECT id, first_name, last_name, display_name, slug, position, nationality, bio,
             photo_url, photo_consent
      FROM players
-     WHERE slug = ? AND is_active = 1`,
+     WHERE slug = ? AND is_active = 1 AND league_id = ?`,
     slug,
+    leagueId,
   );
   if (!player) {
     return null;
@@ -630,6 +714,7 @@ export async function getPublicTeamBySlug(
   db: D1Database,
   slug: string,
   seasonId: number | null,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<PublicTeamProfile | null> {
   const team = await dbFirst<{
     id: number;
@@ -647,8 +732,9 @@ export async function getPublicTeamBySlug(
             (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
-     WHERE t.slug = ?`,
+     WHERE t.slug = ? AND t.league_id = ?`,
     slug,
+    leagueId,
   );
   if (!team) {
     return null;
@@ -687,10 +773,11 @@ export async function getPublicTeamBySlug(
                     p.slug, p.position, p.photo_url, p.photo_consent
              FROM squad_members sm
              JOIN players p ON p.id = sm.player_id
-             WHERE sm.season_id = ? AND sm.team_id = ? AND p.is_active = 1
+             WHERE sm.season_id = ? AND sm.team_id = ? AND p.is_active = 1 AND p.league_id = ?
              ORDER BY sm.shirt_number IS NULL, sm.shirt_number, p.last_name, p.first_name`,
             seasonId,
             team.id,
+            leagueId,
           )
         ).map((member) => ({
           id: member.id,
@@ -729,6 +816,7 @@ export async function getPublicTeamBySlug(
 export async function listTeamsWithSeasonCompetitions(
   db: D1Database,
   seasonId: number | null,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<Array<PublicTeam & { competitions: string[]; crestUrl: string | null }>> {
   const teams = await dbAll<PublicTeam & { crest_updated_at: string | null }>(
     db,
@@ -736,7 +824,9 @@ export async function listTeamsWithSeasonCompetitions(
             (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
+     WHERE t.league_id = ?
      ORDER BY t.name`,
+    leagueId,
   );
   const membership =
     seasonId !== null
@@ -774,8 +864,9 @@ export async function getSeasonFixtures(
   season: PublicSeason | null,
   teamSlug: string | null,
   opponentSlug: string | null,
+  leagueId = DEFAULT_LEAGUE_ID,
 ): Promise<SeasonFixtures> {
-  const teams = await listPublicTeams(db);
+  const teams = await listPublicTeams(db, leagueId);
   const team = teamSlug ? (teams.find((entry) => entry.slug === teamSlug) ?? null) : null;
   const opponent = opponentSlug
     ? (teams.find((entry) => entry.slug === opponentSlug) ?? null)

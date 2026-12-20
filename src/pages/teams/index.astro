@@ -6,8 +6,10 @@ import { env } from "cloudflare:workers";
 import { listTeamsWithSeasonCompetitions, resolvePublicContext } from "../../lib/public-data";
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
-const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? null);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
+const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? null, leagueId);
 ---
 
 <BaseLayout
@@ -26,7 +28,7 @@ const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? nu
     <SeasonCompetitionPicker
       seasons={context.seasons}
       season={context.season}
-      actionPath="/teams"
+      actionPath={`${basePath}/teams`}
       includeCompetition={false}
     />
   )}
@@ -61,7 +63,7 @@ const teams = await listTeamsWithSeasonCompetitions(db, context.season?.id ?? nu
                     />
                   )}
                   <a
-                    href={`/teams/${team.slug}${context.season ? `?season=${context.season.slug}` : ""}`}
+                    href={`${basePath}/teams/${team.slug}${context.season ? `?season=${context.season.slug}` : ""}`}
                   >
                     {team.name}
                   </a>

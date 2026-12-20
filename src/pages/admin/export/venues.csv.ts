@@ -6,7 +6,8 @@ import { venuesToCsv, type VenueExportRow } from "../../../lib/export/tables";
 
 export const prerender = false;
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
+  const leagueId = locals.league?.id ?? 1;
   const rows = await dbAll<{
     name: string;
     slug: string;
@@ -21,7 +22,9 @@ export const GET: APIRoute = async () => {
     env.DB,
     `SELECT name, slug, address_line1, address_line2, city, region, postal_code, country, notes
      FROM venues
+     WHERE league_id = ?
      ORDER BY name`,
+    leagueId,
   );
   const exportRows: VenueExportRow[] = rows.map((row) => ({
     name: row.name,

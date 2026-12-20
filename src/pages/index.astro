@@ -7,8 +7,10 @@ import { getStandingsForCompetition, resolvePublicContext } from "../lib/public-
 export const prerender = false;
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
-const liveMatches = await listLiveMatchSummaries(db);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
+const liveMatches = await listLiveMatchSummaries(db, leagueId);
 const standings =
   context.season && context.competition
     ? await getStandingsForCompetition(db, context.season, context.competition)
@@ -32,33 +34,38 @@ const heroLead =
 const features = [
   {
     title: "League table",
-    href: `/table${seasonQuery}`,
+    href: `${basePath}/table${seasonQuery}`,
     description:
       "Standings calculated from entered results with configurable tiebreakers and click-to-sort columns.",
   },
   {
     title: "Fixture calendar",
-    href: "/fixtures",
+    href: `${basePath}/fixtures`,
     description: "All matches in a season, filterable by team and matchup, with a calendar feed.",
   },
   {
     title: "Teams",
-    href: "/teams",
+    href: `${basePath}/teams`,
     description: "Club profiles, home venues, squads, and every opponent in the division.",
   },
   {
     title: "Players",
-    href: "/players",
+    href: `${basePath}/players`,
     description: "Squad rosters and public player profiles.",
   },
   {
     title: "Player stats",
-    href: "/player-stats",
+    href: `${basePath}/player-stats`,
     description: "Per-season appearances, minutes, goals, assists, cards, and goalkeeper totals.",
   },
   {
+    title: "League stats",
+    href: `${basePath}/league-stats`,
+    description: "League-wide player totals across every team and competition in the season.",
+  },
+  {
     title: "Team stats",
-    href: "/team-stats",
+    href: `${basePath}/team-stats`,
     description: "Team-level season records, goals, form, and match results.",
   },
 ];
@@ -71,7 +78,7 @@ const features = [
       <ul class="live-banner-list">
         {liveMatches.map((match) => (
           <li>
-            <a href={`/live/${match.id}`}>
+            <a href={`${basePath}/live/${match.id}`}>
               <strong>
                 {match.homeTeamName} {match.homeScore}–{match.awayScore} {match.awayTeamName}
               </strong>
@@ -87,10 +94,10 @@ const features = [
     <h1 id="hero-heading">{heroTitle}</h1>
     <p class="lead">{heroLead}</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href={`/table${seasonQuery}`}>
+      <a class="btn btn-primary" href={`${basePath}/table${seasonQuery}`}>
         View the league table
       </a>
-      <a class="btn btn-secondary" href="/fixtures">
+      <a class="btn btn-secondary" href={`${basePath}/fixtures`}>
         Browse fixtures
       </a>
     </div>
@@ -138,7 +145,9 @@ const features = [
                     <td class="numeric">{row.position}</td>
                     <td>
                       {row.teamSlug ? (
-                        <a href={`/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}>
+                        <a
+                          href={`${basePath}/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}
+                        >
                           {row.teamName}
                         </a>
                       ) : (
@@ -158,9 +167,10 @@ const features = [
             </table>
           </div>
           <p class="hint">
-            <a href={`/table${seasonQuery}`}>View the full league table</a> ·{" "}
-            <a href={`/team-stats${seasonQuery}`}>Team stats</a> ·{" "}
-            <a href={`/player-stats${seasonQuery}`}>Player stats</a>
+            <a href={`${basePath}/table${seasonQuery}`}>View the full league table</a> ·{" "}
+            <a href={`${basePath}/team-stats${seasonQuery}`}>Team stats</a> ·{" "}
+            <a href={`${basePath}/player-stats${seasonQuery}`}>Player stats</a> ·{" "}
+            <a href={`${basePath}/league-stats${seasonQuery}`}>League stats</a>
           </p>
         </div>
       )}

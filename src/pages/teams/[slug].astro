@@ -7,9 +7,11 @@ import { formatMatchScore, getPublicTeamBySlug, resolvePublicContext } from "../
 import { formatKickoff } from "../../lib/validation";
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
 const teamSlug = Astro.params.slug ?? "";
-const profile = await getPublicTeamBySlug(db, teamSlug, context.season?.id ?? null);
+const profile = await getPublicTeamBySlug(db, teamSlug, context.season?.id ?? null, leagueId);
 if (!profile) {
   Astro.response.status = 404;
 }
@@ -30,7 +32,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
         </div>
       </div>
       <p class="empty-state">
-        <a href="/teams">Browse all teams</a>.
+        <a href={`${basePath}/teams`}>Browse all teams</a>.
       </p>
     </>
   ) : (
@@ -52,7 +54,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
             <p>{context.season ? context.season.name : "Team profile"}</p>
           </div>
         </div>
-        <a class="btn btn-secondary" href={`/teams${seasonQuery}`}>
+        <a class="btn btn-secondary" href={`${basePath}/teams${seasonQuery}`}>
           Back to teams
         </a>
       </div>
@@ -61,7 +63,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
         <SeasonCompetitionPicker
           seasons={context.seasons}
           season={context.season}
-          actionPath={`/teams/${profile.team.slug}`}
+          actionPath={`${basePath}/teams/${profile.team.slug}`}
           includeCompetition={false}
         />
       )}
@@ -94,7 +96,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
                     <>
                       {index > 0 && ", "}
                       <a
-                        href={`/table?season=${context.season?.slug ?? ""}&competition=${competition.slug}`}
+                        href={`${basePath}/table?season=${context.season?.slug ?? ""}&competition=${competition.slug}`}
                       >
                         {competition.name}
                       </a>
@@ -125,7 +127,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
                         {member.shirtNumber ?? "—"}
                       </td>
                       <td data-sort-value={member.name.toLowerCase()}>
-                        <a href={`/players/${member.slug}`}>{member.name}</a>
+                        <a href={`${basePath}/players/${member.slug}`}>{member.name}</a>
                       </td>
                       <td>{member.position ?? "—"}</td>
                     </tr>
@@ -167,11 +169,11 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
                         <td
                           data-sort-value={`${match.homeTeamName} ${match.awayTeamName}`.toLowerCase()}
                         >
-                          <a href={`/teams/${match.homeTeamSlug}${seasonQuery}`}>
+                          <a href={`${basePath}/teams/${match.homeTeamSlug}${seasonQuery}`}>
                             {match.homeTeamName}
                           </a>{" "}
                           vs{" "}
-                          <a href={`/teams/${match.awayTeamSlug}${seasonQuery}`}>
+                          <a href={`${basePath}/teams/${match.awayTeamSlug}${seasonQuery}`}>
                             {match.awayTeamName}
                           </a>
                         </td>

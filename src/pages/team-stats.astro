@@ -13,7 +13,9 @@ import {
 import { formatKickoff } from "../lib/validation";
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
 
 const standings =
   context.season && context.competition
@@ -29,7 +31,7 @@ const completedMatches = allMatches
   .reverse();
 const teamStatsCsvHref =
   context.season && context.competition
-    ? `/api/public/team-stats.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    ? `${basePath}/api/public/team-stats.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
     : null;
 ---
 
@@ -63,7 +65,7 @@ const teamStatsCsvHref =
         season={context.season}
         competitions={context.competitions}
         competition={context.competition}
-        actionPath="/team-stats"
+        actionPath={`${basePath}/team-stats`}
       />
 
       {!context.competition ? (
@@ -100,7 +102,9 @@ const teamStatsCsvHref =
                           {row.position}
                         </td>
                         <td data-sort-value={row.teamName.toLowerCase()}>
-                          <a href={`/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}>
+                          <a
+                            href={`${basePath}/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}
+                          >
                             {row.teamName}
                           </a>
                         </td>
@@ -170,13 +174,13 @@ const teamStatsCsvHref =
                           data-sort-value={`${match.homeTeamName} ${match.awayTeamName}`.toLowerCase()}
                         >
                           <a
-                            href={`/teams/${match.homeTeamSlug}?season=${context.season?.slug ?? ""}`}
+                            href={`${basePath}/teams/${match.homeTeamSlug}?season=${context.season?.slug ?? ""}`}
                           >
                             {match.homeTeamName}
                           </a>{" "}
                           vs{" "}
                           <a
-                            href={`/teams/${match.awayTeamSlug}?season=${context.season?.slug ?? ""}`}
+                            href={`${basePath}/teams/${match.awayTeamSlug}?season=${context.season?.slug ?? ""}`}
                           >
                             {match.awayTeamName}
                           </a>

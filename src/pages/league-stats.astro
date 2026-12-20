@@ -1,0 +1,125 @@
+---
+import SeasonCompetitionPicker from "../components/public/SeasonCompetitionPicker.astro";
+import SortableTh from "../components/public/SortableTh.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { env } from "cloudflare:workers";
+import { getPlayerStatsForSeason, resolvePublicContext } from "../lib/public-data";
+
+const db = env.DB;
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
+
+const rows = context.season ? await getPlayerStatsForSeason(db, context.season, leagueId) : [];
+const leagueStatsCsvHref = context.season
+  ? `${basePath}/api/public/league-player-stats.csv?season=${encodeURIComponent(context.season.slug)}`
+  : null;
+---
+
+<BaseLayout
+  title="League Stats"
+  active="league-stats"
+  description="League-wide player statistics across every team and competition in the season."
+>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">League stats</h1>
+      {context.season && <p>{context.season.name} · all competitions · all teams</p>}
+    </div>
+    {leagueStatsCsvHref && (
+      <a class="btn btn-secondary" href={leagueStatsCsvHref}>
+        Export CSV
+      </a>
+    )}
+  </div>
+
+  {context.seasons.length === 0 ? (
+    <p class="empty-state">No seasons have been published yet.</p>
+  ) : (
+    <>
+      <SeasonCompetitionPicker
+        seasons={context.seasons}
+        season={context.season}
+        actionPath={`${basePath}/league-stats`}
+        includeCompetition={false}
+      />
+
+      {rows.length === 0 ? (
+        <p class="empty-state">
+          No approved player box scores have been recorded for this season yet.
+        </p>
+      ) : (
+        <div class="stack">
+          <div class="table-wrap">
+            <table class="data-table" data-sortable aria-label="League-wide player statistics">
+              <thead>
+                <tr>
+                  <SortableTh label="Player" sortKey="player" />
+                  <SortableTh label="Team" sortKey="team" />
+                  <SortableTh label="Pos" sortKey="position" />
+                  <SortableTh label="App" sortKey="appearances" sortType="number" numeric />
+                  <SortableTh label="Starts" sortKey="starts" sortType="number" numeric />
+                  <SortableTh label="Min" sortKey="minutes" sortType="number" numeric />
+                  <SortableTh label="Goals" sortKey="goals" sortType="number" numeric />
+                  <SortableTh label="Assists" sortKey="assists" sortType="number" numeric />
+                  <SortableTh label="YC" sortKey="yellow" sortType="number" numeric />
+                  <SortableTh label="RC" sortKey="red" sortType="number" numeric />
+                  <SortableTh label="CS" sortKey="clean_sheets" sortType="number" numeric />
+                  <SortableTh label="GA" sortKey="goals_conceded" sortType="number" numeric />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr>
+                    <td data-sort-value={row.playerName.toLowerCase()}>
+                      <a href={`${basePath}/players/${row.playerSlug}`}>{row.playerName}</a>
+                    </td>
+                    <td data-sort-value={row.teamName.toLowerCase()}>
+                      <a
+                        href={`${basePath}/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}
+                      >
+                        {row.teamName}
+                      </a>
+                    </td>
+                    <td>{row.position ?? "—"}</td>
+                    <td class="numeric" data-sort-value={row.appearances}>
+                      {row.appearances}
+                    </td>
+                    <td class="numeric" data-sort-value={row.starts}>
+                      {row.starts}
+                    </td>
+                    <td class="numeric" data-sort-value={row.minutesPlayed}>
+                      {row.minutesPlayed}
+                    </td>
+                    <td class="numeric" data-sort-value={row.goals}>
+                      {row.goals}
+                    </td>
+                    <td class="numeric" data-sort-value={row.assists}>
+                      {row.assists}
+                    </td>
+                    <td class="numeric" data-sort-value={row.yellowCards}>
+                      {row.yellowCards}
+                    </td>
+                    <td class="numeric" data-sort-value={row.redCards}>
+                      {row.redCards}
+                    </td>
+                    <td class="numeric" data-sort-value={row.cleanSheets}>
+                      {row.cleanSheets}
+                    </td>
+                    <td class="numeric" data-sort-value={row.goalsConceded}>
+                      {row.goalsConceded}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">
+            League-wide totals combine every approved box score from every competition in the
+            selected season. Click a column heading to sort.
+          </p>
+        </div>
+      )}
+    </>
+  )}
+</BaseLayout>

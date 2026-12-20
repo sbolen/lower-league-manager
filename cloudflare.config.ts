@@ -24,6 +24,11 @@ export default defineConfig(({ mode }) => ({
       // `node scripts/hash-admin-password.mjs "<password>"`.
       ADMIN_PASSWORD_HASH: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
+      // Optional Stripe billing secrets. Checkout and the webhook stay hidden
+      // or inert until these are configured.
+      STRIPE_SECRET_KEY: bindings.secret(),
+      STRIPE_PRICE_ID: bindings.secret(),
+      STRIPE_WEBHOOK_SECRET: bindings.secret(),
     },
     observability: {
       enabled: true,

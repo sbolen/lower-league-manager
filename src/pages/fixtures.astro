@@ -11,13 +11,16 @@ import {
 import { formatKickoff } from "../lib/validation";
 
 const db = env.DB;
-const seasons = await listPublicSeasons(db);
-const season = await resolveSeasonBySlug(db, Astro.url.searchParams.get("season"));
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const seasons = await listPublicSeasons(db, leagueId);
+const season = await resolveSeasonBySlug(db, Astro.url.searchParams.get("season"), leagueId);
 const fixtures = await getSeasonFixtures(
   db,
   season,
   Astro.url.searchParams.get("team"),
   Astro.url.searchParams.get("opponent"),
+  leagueId,
 );
 
 const icsParams = new URLSearchParams();
@@ -30,9 +33,9 @@ if (fixtures.team) {
 if (fixtures.opponent) {
   icsParams.set("opponent", fixtures.opponent.slug);
 }
-const icsHref = `/fixtures.ics?${icsParams.toString()}`;
-const fixturesCsvHref = `/api/public/fixtures.csv?${icsParams.toString()}`;
-const clearHref = season ? `/fixtures?season=${season.slug}` : "/fixtures";
+const icsHref = `${basePath}/fixtures.ics?${icsParams.toString()}`;
+const fixturesCsvHref = `${basePath}/api/public/fixtures.csv?${icsParams.toString()}`;
+const clearHref = season ? `${basePath}/fixtures?season=${season.slug}` : `${basePath}/fixtures`;
 const seasonQuery = season ? `?season=${season.slug}` : "";
 ---
 
@@ -57,7 +60,7 @@ const seasonQuery = season ? `?season=${season.slug}` : "";
     <p class="empty-state">No seasons or fixtures have been published yet.</p>
   ) : (
     <div class="stack">
-      <form class="filter-bar" method="get" action="/fixtures">
+      <form class="filter-bar" method="get" action={`${basePath}/fixtures`}>
         <div class="field">
           <label for="season">Season</label>
           <select class="form-control" id="season" name="season">
@@ -133,20 +136,24 @@ const seasonQuery = season ? `?season=${season.slug}` : "";
                   <td data-sort-value={match.kickoffAt}>{formatKickoff(match.kickoffAt)}</td>
                   <td data-sort-value={match.competitionName.toLowerCase()}>
                     <a
-                      href={`/table?season=${season?.slug ?? ""}&competition=${match.competitionSlug}`}
+                      href={`${basePath}/table?season=${season?.slug ?? ""}&competition=${match.competitionSlug}`}
                     >
                       {match.competitionName}
                     </a>
                   </td>
                   <td data-sort-value={match.homeTeamName.toLowerCase()}>
-                    <a href={`/teams/${match.homeTeamSlug}${seasonQuery}`}>{match.homeTeamName}</a>
+                    <a href={`${basePath}/teams/${match.homeTeamSlug}${seasonQuery}`}>
+                      {match.homeTeamName}
+                    </a>
                   </td>
                   <td data-sort-value={match.awayTeamName.toLowerCase()}>
-                    <a href={`/teams/${match.awayTeamSlug}${seasonQuery}`}>{match.awayTeamName}</a>
+                    <a href={`${basePath}/teams/${match.awayTeamSlug}${seasonQuery}`}>
+                      {match.awayTeamName}
+                    </a>
                   </td>
                   <td data-sort-value={match.live ? 0.5 : match.status === "completed" ? 0 : 1}>
                     {match.live ? (
-                      <a href={`/live/${match.id}`}>{formatMatchScore(match)}</a>
+                      <a href={`${basePath}/live/${match.id}`}>{formatMatchScore(match)}</a>
                     ) : (
                       formatMatchScore(match)
                     )}

@@ -91,15 +91,22 @@ describe("database migrations", () => {
       "admin_sessions",
       "competition_teams",
       "competitions",
+      "league_memberships",
+      "leagues",
       "match_events",
       "match_live_state",
+      "match_submission_player_stats",
+      "match_submissions",
       "matches",
       "player_match_stats",
       "players",
       "seasons",
       "squad_members",
+      "team_assignments",
       "team_crests",
       "teams",
+      "user_sessions",
+      "users",
       "venues",
     ]);
     expect(objects.filter((o) => o.type === "view").map((o) => o.name)).toEqual([
@@ -107,6 +114,8 @@ describe("database migrations", () => {
     ]);
     expect(objects.filter((o) => o.type === "trigger").map((o) => o.name)).toEqual([
       "match_events_team_participant_insert",
+      "match_submissions_team_participant_insert",
+      "match_submissions_team_participant_update",
       "player_match_stats_team_participant_insert",
       "player_match_stats_team_participant_update",
     ]);

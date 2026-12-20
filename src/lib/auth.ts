@@ -4,6 +4,7 @@ import {
   sha256Base64Url,
   verifySignedSessionToken,
 } from "./security";
+import { DEFAULT_LEAGUE_ID, type AuthContext, type MemberRole } from "./tenancy";
 
 export const ADMIN_SESSION_COOKIE = "admin_session";
 export const ADMIN_SESSION_TTL_SECONDS = 14 * 24 * 60 * 60;
@@ -127,6 +128,130 @@ export async function getAdminSession(
 
 export async function destroyAdminSession(db: D1Database, tokenHash: string): Promise<void> {
   await db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(tokenHash).run();
+}
+
+export async function createUserSession(
+  db: D1Database,
+  secret: string,
+  userId: number,
+  leagueId: number,
+  now = new Date(),
+): Promise<{ cookieValue: string; tokenHash: string; expiresAt: string }> {
+  if (!secret) {
+    throw new Error("SESSION_SECRET is not configured.");
+  }
+  const token = generateSessionToken();
+  const cookieValue = await createSignedSessionToken(token, secret);
+  const tokenHash = await sha256Base64Url(token);
+  const createdAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + ADMIN_SESSION_TTL_SECONDS * 1000).toISOString();
+
+  await db.batch([
+    db.prepare("DELETE FROM user_sessions WHERE expires_at <= ?").bind(createdAt),
+    db
+      .prepare(
+        "INSERT INTO user_sessions (token_hash, user_id, league_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+      )
+      .bind(tokenHash, userId, leagueId, createdAt, expiresAt),
+  ]);
+
+  return { cookieValue, tokenHash, expiresAt };
+}
+
+export async function destroyUserSession(db: D1Database, tokenHash: string): Promise<void> {
+  await db.prepare("DELETE FROM user_sessions WHERE token_hash = ?").bind(tokenHash).run();
+}
+
+/**
+ * Resolve the signed session cookie to either a user account session or a
+ * legacy deployment admin session. Legacy sessions act as the owner of the
+ * default league so existing single-password deployments keep working.
+ */
+export async function getAuthSession(
+  db: D1Database,
+  secret: string,
+  cookieHeader: string | null,
+  now = new Date(),
+): Promise<AuthContext | null> {
+  const cookieValue = getSessionCookieValue(cookieHeader);
+  if (!cookieValue) {
+    return null;
+  }
+  const token = await verifySignedSessionToken(cookieValue, secret);
+  if (!token) {
+    return null;
+  }
+  const tokenHash = await sha256Base64Url(token);
+  const nowIso = now.toISOString();
+
+  const userRow = await db
+    .prepare(
+      `SELECT us.user_id, us.league_id, us.expires_at, u.name, u.email, u.is_active, lm.role
+       FROM user_sessions us
+       JOIN users u ON u.id = us.user_id
+       JOIN league_memberships lm ON lm.user_id = us.user_id AND lm.league_id = us.league_id
+       WHERE us.token_hash = ?`,
+    )
+    .bind(tokenHash)
+    .first<{
+      user_id: number;
+      league_id: number;
+      expires_at: string;
+      name: string;
+      email: string;
+      is_active: number;
+      role: MemberRole;
+    }>();
+
+  if (userRow) {
+    if (userRow.expires_at <= nowIso) {
+      await destroyUserSession(db, tokenHash);
+      return null;
+    }
+    if (userRow.is_active !== 1) {
+      return null;
+    }
+    return {
+      kind: "user",
+      userId: userRow.user_id,
+      leagueId: userRow.league_id,
+      role: userRow.role,
+      name: userRow.name,
+      email: userRow.email,
+      tokenHash,
+      expiresAt: userRow.expires_at,
+    };
+  }
+
+  const legacyRow = await db
+    .prepare("SELECT token_hash, expires_at FROM admin_sessions WHERE token_hash = ?")
+    .bind(tokenHash)
+    .first<{ token_hash: string; expires_at: string }>();
+  if (!legacyRow) {
+    return null;
+  }
+  if (legacyRow.expires_at <= nowIso) {
+    await destroyAdminSession(db, tokenHash);
+    return null;
+  }
+  return {
+    kind: "legacy",
+    userId: null,
+    leagueId: DEFAULT_LEAGUE_ID,
+    role: "owner",
+    name: "Deployment admin",
+    email: null,
+    tokenHash: legacyRow.token_hash,
+    expiresAt: legacyRow.expires_at,
+  };
+}
+
+export async function destroyAuthSession(db: D1Database, auth: AuthContext): Promise<void> {
+  if (auth.kind === "user") {
+    await destroyUserSession(db, auth.tokenHash);
+  } else {
+    await destroyAdminSession(db, auth.tokenHash);
+  }
 }
 
 export async function getLoginIdentifier(headers: Headers): Promise<string> {

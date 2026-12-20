@@ -1,0 +1,96 @@
+---
+import ThemeInit from "../components/ThemeInit.astro";
+import "../styles/global.css";
+import { pageTitle, SITE } from "../lib/site";
+
+interface Props {
+  title: string;
+  active?: string;
+}
+
+const { title, active } = Astro.props;
+const league = Astro.locals.league;
+const auth = Astro.locals.auth;
+const notice = Astro.url.searchParams.get("notice");
+const error = Astro.url.searchParams.get("error");
+
+const navItems = [{ key: "dashboard", href: "/club", label: "My matchdays" }];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{pageTitle(`${title} · Club portal`)}</title>
+    <ThemeInit />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      Skip to main content
+    </a>
+    <header class="site-header">
+      <div class="container admin-header-inner">
+        <a class="brand" href="/club">
+          <img src="/favicon.svg" width="32" height="32" alt="" />
+          <span>{league?.name ?? SITE.name}</span>
+          <span class="badge">Club volunteer</span>
+        </a>
+        <nav class="admin-nav" aria-label="Club portal sections">
+          <ul class="admin-nav-list">
+            {navItems.map((item) => (
+              <li>
+                <a
+                  class="nav-link"
+                  href={item.href}
+                  aria-current={active === item.key ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div class="admin-header-actions">
+          <button class="btn btn-secondary btn-small" type="button" data-theme-toggle>
+            Theme: System
+          </button>
+          {auth && <span class="hint admin-user-name">{auth.name}</span>}
+          <a class="btn btn-secondary btn-small" href={league ? `/l/${league.slug}/` : "/"}>
+            View public site
+          </a>
+          <form class="logout-form" method="post" action="/admin/logout">
+            <button class="btn btn-secondary btn-small" type="submit">
+              Sign out
+            </button>
+          </form>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      {notice && (
+        <p class="banner banner-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p class="banner banner-error" role="alert">
+          {error}
+        </p>
+      )}
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>{league?.name ?? SITE.name} club portal</p>
+        <p>Matchday data is reviewed by league administrators before it becomes official.</p>
+      </div>
+    </footer>
+    <script>
+      import "../scripts/theme";
+    </script>
+  </body>
+</html>

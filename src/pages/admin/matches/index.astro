@@ -12,25 +12,33 @@ import {
 } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 
 const seasons = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM seasons ORDER BY is_current DESC, start_date DESC, name DESC",
+  `SELECT id, name FROM seasons
+   WHERE league_id = ?
+   ORDER BY is_current DESC, start_date DESC, name DESC`,
+  leagueId,
 );
 const competitions = await dbAll<{ id: number; name: string; season_name: string }>(
   db,
   `SELECT c.id, c.name, s.name AS season_name
    FROM competitions c
    JOIN seasons s ON s.id = c.season_id
+   WHERE s.league_id = ?
    ORDER BY s.is_current DESC, s.start_date DESC, s.name, c.display_order, c.name`,
+  leagueId,
 );
 const teams = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM teams ORDER BY name",
+  "SELECT id, name FROM teams WHERE league_id = ? ORDER BY name",
+  leagueId,
 );
 const venues = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM venues ORDER BY name",
+  "SELECT id, name FROM venues WHERE league_id = ? ORDER BY name",
+  leagueId,
 );
 
 let errors: string[] = [];
@@ -59,8 +67,11 @@ if (Astro.request.method === "POST") {
     const awayTeamId = Number(values.away_team_id);
     const competition = await dbFirst<{ id: number }>(
       db,
-      "SELECT id FROM competitions WHERE id = ?",
+      `SELECT c.id FROM competitions c
+       JOIN seasons s ON s.id = c.season_id
+       WHERE c.id = ? AND s.league_id = ?`,
       competitionId,
+      leagueId,
     );
     if (!competition) {
       errors.push("The selected competition no longer exists.");
@@ -84,8 +95,9 @@ if (Astro.request.method === "POST") {
     if (values.venue_id) {
       const venue = await dbFirst<{ id: number }>(
         db,
-        "SELECT id FROM venues WHERE id = ?",
+        "SELECT id FROM venues WHERE id = ? AND league_id = ?",
         Number(values.venue_id),
+        leagueId,
       );
       if (!venue) {
         errors.push("The selected venue no longer exists.");
@@ -159,9 +171,9 @@ const matches = await dbAll<{
    JOIN teams ht ON ht.id = m.home_team_id
    JOIN teams at ON at.id = m.away_team_id
    LEFT JOIN match_live_state ls ON ls.match_id = m.id
-   ${activeSeasonFilter !== null ? "WHERE c.season_id = ?" : ""}
+   WHERE s.league_id = ?${activeSeasonFilter !== null ? " AND c.season_id = ?" : ""}
    ORDER BY m.kickoff_at DESC, m.id DESC`,
-  ...(activeSeasonFilter !== null ? [activeSeasonFilter] : []),
+  ...(activeSeasonFilter !== null ? [leagueId, activeSeasonFilter] : [leagueId]),
 );
 
 const canCreateFixture = competitions.length > 0 && teams.length >= 2;

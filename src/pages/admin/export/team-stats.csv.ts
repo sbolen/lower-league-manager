@@ -6,8 +6,9 @@ import { getStandingsForCompetition, resolvePublicContext } from "../../../lib/p
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ url }) => {
-  const context = await resolvePublicContext(env.DB, url);
+export const GET: APIRoute = async ({ url, locals }) => {
+  const leagueId = locals.league?.id ?? 1;
+  const context = await resolvePublicContext(env.DB, url, leagueId);
   if (!context.season || !context.competition) {
     return new Response("No competition data is available.", {
       status: 404,

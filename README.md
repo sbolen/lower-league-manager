@@ -1,25 +1,30 @@
 # Lower League Manager
 
-An open-source, MIT-licensed toolkit for amateur football clubs and leagues to publish and
-maintain their own data. Everything is built around **manual data entry** — no ESPN, SportsPress,
-API-Football, or other third-party feeds are required or assumed.
+A multi-league platform (MIT-licensed source) for amateur football leagues to run their season,
+collect matchday scores and box scores from club volunteers, and publish their own data. Everything
+is built around **manual data entry** — no ESPN, SportsPress, API-Football, or other third-party
+feeds are required or assumed.
 
-Lower League Manager is a standalone project, designed so any club or league can self-host it.
-Nothing in the application is specific to one club.
+Each league gets its own workspace, public site under `/l/<league-slug>/`, accounts, and
+subscription. League administrators manage seasons, competitions/divisions, teams, players, venues,
+fixtures, and league-wide statistics. Club volunteers sign in to submit scores and box scores for
+their assigned teams; reports enter a central review queue and update official standings and stats
+only when the league approves them. The seeded **Default League** keeps existing single-deployment
+installs working at the root URLs with the legacy admin password.
 
-## What it will do
+## What it does
 
 - **Players** — squad rosters and player profiles.
-- **Player stats** — per-season statistics derived from match box scores and events.
+- **Player stats** — per-season and per-competition statistics derived from match box scores.
+- **League stats** — league-wide player totals across all teams and all competitions in a season.
 - **Teams** — team profiles with optional club crests, including division opponents.
 - **Team stats** — season records and match results.
 - **League table** — standings calculated from entered results, with configurable tiebreakers and
   client-side sortable columns.
 - **Fixture calendar** — a filterable season calendar and subscribable feed.
-
-Volunteers will manage seasons, competitions/divisions, teams, players, venues, fixtures, and
-results from a simple admin area. Results and box scores automatically feed the standings and
-season aggregates.
+- **Club matchday reports** — volunteers submit final scores and their club's box score; league
+  admins review, approve, or return reports before they become official.
+- **Subscriptions** — league accounts with trials and optional Stripe Checkout/webhook support.
 
 ## Stack
 
@@ -129,36 +134,47 @@ formulas, inputs, and test coverage.
 Public pages live at `/table` (sortable, configurable-column league table), `/fixtures` (season
 fixture calendar with team/opponent filters and `/fixtures.ics` subscription feed), `/live` and
 `/live/[id]` (auto-refreshing live matchday score and event timeline), `/teams`, `/teams/[slug]`,
-`/players`, `/players/[slug]`, `/player-stats`, and `/team-stats`. Data is server-rendered from D1;
+`/players`, `/players/[slug]`, `/player-stats`, `/league-stats` (league-wide player totals across
+every competition), and `/team-stats`. Additional leagues are served under
+`/l/<league-slug>/...` with the same routes and league-scoped data. Data is server-rendered from D1;
 client-side JavaScript only enhances tables with click-to-sort headings and live match polling.
 Same-origin JSON endpoints are available under `/api/public/` (`standings`, `player-stats`,
-`team-stats`, `fixtures`). CSV exports are available from the public pages, admin **Export** page,
-and `/api/public/...csv` endpoints — see [docs/export.md](./docs/export.md). See
-[docs/public-site.md](./docs/public-site.md) for routes, filters, privacy rules, and endpoint
-details.
+`league-player-stats`, `team-stats`, `fixtures`). CSV exports are available from the public pages,
+admin **Export** page, and `/api/public/...csv` endpoints — see
+[docs/export.md](./docs/export.md). See [docs/public-site.md](./docs/public-site.md) for routes,
+filters, privacy rules, and endpoint details.
 
-### Admin
+### League admin and club volunteers
 
-Visit `/admin` to sign in and manage seasons, competitions/divisions, venues, teams, players,
-rosters, fixtures, results, and player box scores. Scheduled matches also have a mobile-friendly
-live console for recording goals, assists, cards, and a timeline during the game; finishing it
-publishes the result to standings and season stats. The admin area uses a single admin password plus
-signed, D1-backed sessions.
+Create a league and owner account at `/signup`, or visit `/admin` to sign in. League admins manage
+seasons, competitions/divisions, venues, teams, players, rosters, fixtures, results, and player box
+scores, review club match reports at `/admin/submissions`, invite volunteers at `/admin/volunteers`,
+and manage the subscription at `/admin/billing`. Scheduled matches also have a mobile-friendly live
+console for recording goals, assists, cards, and a timeline during the game; finishing it publishes
+the result to standings and season stats.
 
-For local development, generate a password hash and session secret and save them in `.dev.vars`
-(ignored by git; see `.dev.vars.example`):
+Club volunteers sign in at `/admin/login` and use the `/club` portal. They only see matches for
+their assigned teams and submit a final score plus their club's box score. Reports stay separate
+from official data until a league admin approves them. See
+[docs/league-platform.md](./docs/league-platform.md) for roles, tenancy, report review, and
+billing details.
+
+Sessions are signed, HttpOnly cookies backed by D1, last 14 days, and state-changing requests are
+checked for the same origin. Sign-in is rate-limited per client network (5 failed attempts per 15
+minutes). Player photos require confirmed consent before a photo URL can be saved.
+
+For local development, set `SESSION_SECRET` and optionally the legacy deployment admin password in
+`.dev.vars` (ignored by git; see `.dev.vars.example`):
 
 ```sh
 node scripts/hash-admin-password.mjs "choose-a-password"
 ```
 
 Copy the printed `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` lines into `.dev.vars`, then restart
-`npm run dev`. If those secrets are missing, the admin sign-in page explains what is needed.
-
-In production, set `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` as Worker secrets instead. Sign-in is
-rate-limited per client IP (5 failed attempts per 15 minutes), sessions last 14 days, and
-state-changing admin requests are checked for the same origin. Player photos require confirmed
-consent before a photo URL can be saved.
+`npm run dev`. The legacy deployment admin password signs in as owner of the seeded Default League.
+Optional Stripe billing can be enabled with `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, and
+`STRIPE_WEBHOOK_SECRET`; without them, new leagues still run through their 14-day trial and the
+billing page explains what is needed.
 
 ### EmDash plugin
 
@@ -229,14 +245,18 @@ For day-to-day data entry instructions to hand to volunteers, see
       configurable-column League Table, and the filterable Fixture Calendar with ICS feed.
 - [x] **Milestone 6** — Sample/seed data and local setup instructions for other clubs.
 - [x] **Milestone 7** — Deployment and volunteer data-entry documentation.
+- [x] **Milestone 8** — League platform: multi-tenant leagues, role-based accounts, club matchday
+      reports with league review, league-wide stats across all competitions, and subscriptions with
+      optional Stripe Checkout/webhook support.
 
 ### Planned defaults
 
 These decisions guide the implementation; they are documented here so contributors know what the
 finished toolkit should do:
 
-- **Scope:** one deployment per club or league, supporting multiple seasons, competitions or
-  divisions, and opponent teams. No club-specific hard-coding.
+- **Scope:** one deployment can host multiple leagues as tenants, each with its own seasons,
+  competitions or divisions, teams, venues, players, accounts, and public site. No club-specific
+  hard-coding.
 - **Scoring:** 3 points for a win, 1 for a draw, 0 for a loss.
 - **Tiebreakers:** configurable per season. The default order is points → goal difference → goals
   scored → head-to-head points → head-to-head goal difference → wins.
@@ -244,8 +264,9 @@ finished toolkit should do:
   sheets and goals conceded (goalkeepers).
 - **Team stats:** played, won, drawn, lost, goals for, goals against, goal difference, points, clean
   sheets, and recent form.
-- **Admin authentication:** a single admin password hash stored as a secret, with sessions in D1
-  and a signed, HttpOnly cookie.
+- **Admin authentication:** league accounts with email/password hashes, roles (owner, league admin,
+  club volunteer), D1-backed sessions, and signed HttpOnly cookies. The legacy deployment admin
+  password still works for the Default League.
 - **Public profiles:** text profiles are public; photos are optional, off by default, and require
   an admin to confirm consent before publishing.
 

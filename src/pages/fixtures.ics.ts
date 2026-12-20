@@ -73,9 +73,10 @@ function buildEvent(match: PublicMatch, dtstamp: string): string[] | null {
   ];
 }
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url, locals }) => {
   const db = env.DB;
-  const season = await resolveSeasonBySlug(db, url.searchParams.get("season"));
+  const leagueId = locals.publicLeague?.id ?? 1;
+  const season = await resolveSeasonBySlug(db, url.searchParams.get("season"), leagueId);
   if (!season) {
     return new Response("No season found.", {
       status: 404,
@@ -87,6 +88,7 @@ export const GET: APIRoute = async ({ url }) => {
     season,
     url.searchParams.get("team"),
     url.searchParams.get("opponent"),
+    leagueId,
   );
   const dtstamp = toIcsTimestamp(new Date());
   const lines = [

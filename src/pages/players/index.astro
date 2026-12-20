@@ -10,11 +10,13 @@ import {
 } from "../../lib/public-data";
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
-const rosters = (await listSquadRostersForSeason(db, context.season?.id ?? null)).filter(
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
+const rosters = (await listSquadRostersForSeason(db, context.season?.id ?? null, leagueId)).filter(
   (entry) => entry.members.length > 0,
 );
-const activePlayers = await listAllActivePlayers(db);
+const activePlayers = await listAllActivePlayers(db, leagueId);
 const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
 ---
 
@@ -34,7 +36,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
     <SeasonCompetitionPicker
       seasons={context.seasons}
       season={context.season}
-      actionPath="/players"
+      actionPath={`${basePath}/players`}
       includeCompetition={false}
     />
   )}
@@ -48,7 +50,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
         rosters.map((entry) => (
           <div class="panel stack">
             <h3>
-              <a href={`/teams/${entry.team.slug}${seasonQuery}`}>{entry.team.name}</a>
+              <a href={`${basePath}/teams/${entry.team.slug}${seasonQuery}`}>{entry.team.name}</a>
             </h3>
             <div class="table-wrap">
               <table
@@ -70,7 +72,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
                         {member.shirtNumber ?? "—"}
                       </td>
                       <td data-sort-value={member.name.toLowerCase()}>
-                        <a href={`/players/${member.slug}`}>{member.name}</a>
+                        <a href={`${basePath}/players/${member.slug}`}>{member.name}</a>
                       </td>
                       <td>{member.position ?? "—"}</td>
                     </tr>
@@ -100,7 +102,7 @@ const seasonQuery = context.season ? `?season=${context.season.slug}` : "";
               {activePlayers.map((player) => (
                 <tr>
                   <td data-sort-value={player.name.toLowerCase()}>
-                    <a href={`/players/${player.slug}`}>{player.name}</a>
+                    <a href={`${basePath}/players/${player.slug}`}>{player.name}</a>
                   </td>
                   <td>{player.position ?? "—"}</td>
                 </tr>

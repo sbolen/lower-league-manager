@@ -11,9 +11,11 @@ import {
   validateCrestUpload,
 } from "../../../lib/crests";
 import { dbAll, dbFirst } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import { isUniqueConstraintError, parsePositiveInteger } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 const teamId = parsePositiveInteger(Astro.params.id ?? "");
 
 if (teamId === null) {
@@ -31,8 +33,9 @@ interface TeamRow {
 
 const team = await dbFirst<TeamRow>(
   db,
-  "SELECT id, name, slug, short_name, home_venue_id, notes FROM teams WHERE id = ?",
+  "SELECT id, name, slug, short_name, home_venue_id, notes FROM teams WHERE id = ? AND league_id = ?",
   teamId,
+  leagueId,
 );
 
 if (!team) {
@@ -41,7 +44,8 @@ if (!team) {
 
 const venues = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM venues ORDER BY name",
+  "SELECT id, name FROM venues WHERE league_id = ? ORDER BY name",
+  leagueId,
 );
 const crestRow = await dbFirst<{ updated_at: string }>(
   db,
@@ -68,7 +72,10 @@ if (Astro.request.method === "POST") {
 
   if (form.get("_action") === "delete") {
     try {
-      await db.prepare("DELETE FROM teams WHERE id = ?").bind(teamId).run();
+      await db
+        .prepare("DELETE FROM teams WHERE id = ? AND league_id = ?")
+        .bind(teamId, leagueId)
+        .run();
       return Astro.redirect(adminRedirectUrl("/admin/teams", { notice: "Team deleted." }), 303);
     } catch (error) {
       console.error("Failed to delete team", error);
@@ -90,13 +97,14 @@ if (Astro.request.method === "POST") {
     }
 
     if (errors.length === 0) {
+      values.slug = await ensureUniqueSlugForLeague(db, "teams", values.slug, leagueId, teamId);
       try {
         await db
           .prepare(
             `UPDATE teams
              SET name = ?, slug = ?, short_name = ?, home_venue_id = ?, notes = ?,
                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?`,
+             WHERE id = ? AND league_id = ?`,
           )
           .bind(
             values.name,
@@ -105,6 +113,7 @@ if (Astro.request.method === "POST") {
             values.home_venue_id ? Number(values.home_venue_id) : null,
             values.notes || null,
             teamId,
+            leagueId,
           )
           .run();
         if (removeCrest) {

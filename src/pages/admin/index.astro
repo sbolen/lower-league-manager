@@ -5,6 +5,7 @@ import { dbAll, dbFirst } from "../../lib/db";
 import { competitionKindLabel, parseTiebreakersJson, tiebreakerLabel } from "../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 
 const counts = await dbFirst<{
   seasons: number;
@@ -12,14 +13,22 @@ const counts = await dbFirst<{
   teams: number;
   players: number;
   matches: number;
+  pending_submissions: number;
 }>(
   db,
   `SELECT
-     (SELECT COUNT(*) FROM seasons) AS seasons,
-     (SELECT COUNT(*) FROM competitions) AS competitions,
-     (SELECT COUNT(*) FROM teams) AS teams,
-     (SELECT COUNT(*) FROM players) AS players,
-     (SELECT COUNT(*) FROM matches) AS matches`,
+     (SELECT COUNT(*) FROM seasons WHERE league_id = ?) AS seasons,
+     (SELECT COUNT(*) FROM competitions c JOIN seasons s ON s.id = c.season_id WHERE s.league_id = ?) AS competitions,
+     (SELECT COUNT(*) FROM teams WHERE league_id = ?) AS teams,
+     (SELECT COUNT(*) FROM players WHERE league_id = ?) AS players,
+     (SELECT COUNT(*) FROM matches m JOIN competitions c ON c.id = m.competition_id JOIN seasons s ON s.id = c.season_id WHERE s.league_id = ?) AS matches,
+     (SELECT COUNT(*) FROM match_submissions ms JOIN matches m ON m.id = ms.match_id JOIN competitions c ON c.id = m.competition_id JOIN seasons s ON s.id = c.season_id WHERE s.league_id = ? AND ms.status = 'pending') AS pending_submissions`,
+  leagueId,
+  leagueId,
+  leagueId,
+  leagueId,
+  leagueId,
+  leagueId,
 );
 
 const currentSeason = await dbFirst<{
@@ -31,7 +40,8 @@ const currentSeason = await dbFirst<{
   tiebreakers: string;
 }>(
   db,
-  "SELECT id, name, points_win, points_draw, points_loss, tiebreakers FROM seasons WHERE is_current = 1 LIMIT 1",
+  "SELECT id, name, points_win, points_draw, points_loss, tiebreakers FROM seasons WHERE league_id = ? AND is_current = 1 LIMIT 1",
+  leagueId,
 );
 
 const competitions = currentSeason
@@ -105,9 +115,24 @@ const competitions = currentSeason
           <strong>Fixtures &amp; results</strong>
           <span>Schedule matches, enter final scores, and open box scores</span>
         </a>
+        <a class="action-tile" href="/admin/submissions">
+          <strong>
+            Match reports
+            {(counts?.pending_submissions ?? 0) > 0 && <> ({counts?.pending_submissions})</>}
+          </strong>
+          <span>Review club-submitted scores and box scores before they go official</span>
+        </a>
+        <a class="action-tile" href="/admin/volunteers">
+          <strong>Volunteers</strong>
+          <span>Give club volunteers access to submit their teams' matchdays</span>
+        </a>
         <a class="action-tile" href="/admin/export">
           <strong>Export</strong>
           <span>Download CSV snapshots for backups or sharing</span>
+        </a>
+        <a class="action-tile" href="/admin/billing">
+          <strong>Billing</strong>
+          <span>Manage your league subscription and trial</span>
         </a>
       </div>
     </section>
@@ -205,6 +230,15 @@ const competitions = currentSeason
       <p class="hint">
         Saved so far: {counts?.seasons ?? 0} seasons, {counts?.competitions ?? 0} competitions,{" "}
         {counts?.teams ?? 0} teams, {counts?.players ?? 0} players, {counts?.matches ?? 0} fixtures.
+        {(counts?.pending_submissions ?? 0) > 0 && (
+          <>
+            {" "}
+            <strong>
+              {counts?.pending_submissions} match report
+              {counts?.pending_submissions === 1 ? "" : "s"} waiting for review.
+            </strong>
+          </>
+        )}
       </p>
     </section>
   </div>

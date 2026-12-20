@@ -1,0 +1,224 @@
+---
+import { env } from "cloudflare:workers";
+import ClubLayout from "../../layouts/ClubLayout.astro";
+import { dbAll } from "../../lib/db";
+import { submissionStatusLabel } from "../../lib/submissions";
+import { formatKickoff } from "../../lib/validation";
+
+const db = env.DB;
+const auth = Astro.locals.auth;
+const league = Astro.locals.league;
+const leagueId = league?.id ?? 1;
+const userId = auth?.userId ?? null;
+
+const assignedTeams =
+  userId === null
+    ? []
+    : await dbAll<{ id: number; name: string }>(
+        db,
+        `SELECT t.id, t.name
+         FROM team_assignments ta
+         JOIN teams t ON t.id = ta.team_id
+         WHERE ta.user_id = ? AND t.league_id = ?
+         ORDER BY t.name`,
+        userId,
+        leagueId,
+      );
+const assignedTeamIds = assignedTeams.map((team) => team.id);
+const assignedTeamNames = new Map(assignedTeams.map((team) => [team.id, team.name]));
+
+let matches: Array<{
+  id: number;
+  matchweek: number | null;
+  kickoff_at: string;
+  status: string;
+  home_score: number | null;
+  away_score: number | null;
+  competition_name: string;
+  season_name: string;
+  home_team_id: number;
+  home_team_name: string;
+  away_team_id: number;
+  away_team_name: string;
+  live_home_score: number | null;
+  live_away_score: number | null;
+}> = [];
+let submissions: Array<{
+  id: number;
+  match_id: number;
+  team_id: number;
+  status: string;
+  review_note: string | null;
+  home_score: number;
+  away_score: number;
+}> = [];
+
+if (assignedTeamIds.length > 0) {
+  const placeholders = assignedTeamIds.map(() => "?").join(", ");
+  matches = await dbAll(
+    db,
+    `SELECT m.id, m.matchweek, m.kickoff_at, m.status, m.home_score, m.away_score,
+            c.name AS competition_name, s.name AS season_name,
+            m.home_team_id, ht.name AS home_team_name,
+            m.away_team_id, at.name AS away_team_name,
+            ls.home_score AS live_home_score, ls.away_score AS live_away_score
+     FROM matches m
+     JOIN competitions c ON c.id = m.competition_id
+     JOIN seasons s ON s.id = c.season_id
+     JOIN teams ht ON ht.id = m.home_team_id
+     JOIN teams at ON at.id = m.away_team_id
+     LEFT JOIN match_live_state ls ON ls.match_id = m.id
+     WHERE s.league_id = ?
+       AND (m.home_team_id IN (${placeholders}) OR m.away_team_id IN (${placeholders}))
+     ORDER BY m.kickoff_at DESC, m.id DESC`,
+    leagueId,
+    ...assignedTeamIds,
+    ...assignedTeamIds,
+  );
+  submissions = await dbAll(
+    db,
+    `SELECT ms.id, ms.match_id, ms.team_id, ms.status, ms.review_note, ms.home_score, ms.away_score
+     FROM match_submissions ms
+     JOIN matches m ON m.id = ms.match_id
+     JOIN competitions c ON c.id = m.competition_id
+     JOIN seasons s ON s.id = c.season_id
+     WHERE s.league_id = ? AND ms.team_id IN (${placeholders})
+     ORDER BY ms.submitted_at DESC`,
+    leagueId,
+    ...assignedTeamIds,
+  );
+}
+
+const submissionByMatchTeam = new Map(
+  submissions.map((submission) => [`${submission.match_id}:${submission.team_id}`, submission]),
+);
+---
+
+<ClubLayout title="My matchdays" active="dashboard">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">My matchdays</h1>
+      <p>
+        Submit final scores and your club's player box scores after each match. League
+        administrators review every report before it changes the official table and stats.
+      </p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    <section class="panel stack" aria-labelledby="assigned-teams-heading">
+      <h2 id="assigned-teams-heading">My clubs</h2>
+      {assignedTeams.length === 0 ? (
+        <p class="empty-state">
+          No teams are assigned to your account yet. Ask your league administrator to add you to
+          your club's team.
+        </p>
+      ) : (
+        <p>
+          You can submit match reports for{" "}
+          <strong>{assignedTeams.map((team) => team.name).join(", ")}</strong>.
+        </p>
+      )}
+    </section>
+
+    {assignedTeams.length > 0 && (
+      <section aria-labelledby="match-list-heading">
+        <h2 id="match-list-heading">Fixtures for my clubs</h2>
+        {matches.length === 0 ? (
+          <p class="empty-state">No fixtures have been scheduled for your clubs yet.</p>
+        ) : (
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Fixtures for my clubs">
+              <thead>
+                <tr>
+                  <th scope="col">Kickoff</th>
+                  <th scope="col">Competition</th>
+                  <th scope="col">Match</th>
+                  <th scope="col">Official result</th>
+                  <th scope="col">My report</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((match) => {
+                  const mySides = [match.home_team_id, match.away_team_id].filter((teamId) =>
+                    assignedTeamIds.includes(teamId),
+                  );
+                  return (
+                    <tr>
+                      <td>
+                        {formatKickoff(match.kickoff_at)}
+                        {match.matchweek !== null && (
+                          <>
+                            <br />
+                            <span class="hint">Matchweek {match.matchweek}</span>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        {match.season_name} — {match.competition_name}
+                      </td>
+                      <td>
+                        {match.home_team_name} vs {match.away_team_name}
+                      </td>
+                      <td>
+                        {match.live_home_score !== null && match.live_away_score !== null ? (
+                          <>
+                            <span class="badge badge-accent">Live</span> {match.live_home_score}–
+                            {match.live_away_score}
+                          </>
+                        ) : match.status === "completed" &&
+                          match.home_score !== null &&
+                          match.away_score !== null ? (
+                          `${match.home_score}–${match.away_score}`
+                        ) : (
+                          match.status
+                        )}
+                      </td>
+                      <td>
+                        <div class="stack">
+                          {mySides.map((teamId) => {
+                            const submission = submissionByMatchTeam.get(`${match.id}:${teamId}`);
+                            const teamName = assignedTeamNames.get(teamId) ?? "My team";
+                            return (
+                              <div>
+                                <a
+                                  class="btn btn-secondary btn-small"
+                                  href={`/club/matches/${match.id}?team=${teamId}`}
+                                >
+                                  {submission ? "Update report" : "Submit report"} — {teamName}
+                                </a>
+                                {submission && (
+                                  <>
+                                    {" "}
+                                    <span
+                                      class:list={[
+                                        "badge",
+                                        submission.status === "pending" && "badge-accent",
+                                      ]}
+                                    >
+                                      {submissionStatusLabel(submission.status)}
+                                    </span>
+                                  </>
+                                )}
+                                {submission?.status === "rejected" && submission.review_note && (
+                                  <>
+                                    <br />
+                                    <span class="hint">League note: {submission.review_note}</span>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    )}
+  </div>
+</ClubLayout>

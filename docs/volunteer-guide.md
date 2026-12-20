@@ -6,12 +6,31 @@ how to code — everything below happens in the admin area of the website.
 ## Signing in and out
 
 1. Go to `https://<your-league-site>/admin` (locally: `http://localhost:4321/admin`).
-2. Enter the admin password and choose **Sign in**.
+2. Enter your email and password and choose **Sign in**. Single-league installs can still use
+   **Deployment admin sign-in** with the deployment admin password.
 3. Use **Sign out** in the top-right corner when you finish on a shared computer.
 
 Your sign-in lasts 14 days. After five incorrect password attempts, sign-in is paused for 15
-minutes for that network. If you forget the admin password, ask whoever manages the deployment to
-reset it — passwords are never shown in the admin area.
+minutes for that network. League admins can create or reset club volunteer accounts on
+**Volunteers**; passwords are never shown in the admin area.
+
+## Club volunteers: submitting matchday reports
+
+If your account is a **Club volunteer**, signing in opens **My matchdays** (`/club`) instead of the
+league admin area.
+
+1. **My matchdays** lists fixtures for the teams assigned to your account. Open **Submit report**
+   next to your club for the relevant match.
+2. Enter the final home and away score, then complete your club's player box score (started,
+   minutes, goals, assists, yellow/red cards, goalkeeper clean sheet and goals conceded). Leave a
+   player's row blank if they did not appear.
+3. Choose **Submit for league review**. Your report shows **Awaiting review** until a league admin
+   approves or returns it. Submitting again replaces your previous report for that team.
+4. If the league returns your report, the review note appears on the match page so you can fix it
+   and resubmit. Once approved, the official result and league-wide stats update automatically.
+
+Club volunteers only see their assigned teams' fixtures and can only submit reports for those
+teams. If no teams are listed, ask your league administrator to assign your club to your account.
 
 ## Admin home
 

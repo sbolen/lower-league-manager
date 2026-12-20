@@ -9,6 +9,8 @@ interface Props {
 }
 
 const { title, active } = Astro.props;
+const league = Astro.locals.league;
+const auth = Astro.locals.auth;
 
 const navItems = [
   { key: "dashboard", href: "/admin", label: "Dashboard" },
@@ -19,7 +21,10 @@ const navItems = [
   { key: "players", href: "/admin/players", label: "Players" },
   { key: "rosters", href: "/admin/rosters", label: "Rosters" },
   { key: "matches", href: "/admin/matches", label: "Fixtures & results" },
+  { key: "submissions", href: "/admin/submissions", label: "Match reports" },
+  { key: "volunteers", href: "/admin/volunteers", label: "Volunteers" },
   { key: "export", href: "/admin/export", label: "Export" },
+  { key: "billing", href: "/admin/billing", label: "Billing" },
 ];
 
 const notice = Astro.url.searchParams.get("notice");
@@ -50,8 +55,8 @@ const error = Astro.url.searchParams.get("error");
       <div class="container admin-header-inner">
         <a class="brand" href="/admin">
           <img src="/favicon.svg" width="32" height="32" alt="" />
-          <span>{SITE.name}</span>
-          <span class="badge">Admin</span>
+          <span>{league?.name ?? SITE.name}</span>
+          <span class="badge">League admin</span>
         </a>
         <nav class="admin-nav" id="admin-nav" aria-label="Admin sections">
           <ul class="admin-nav-list">
@@ -72,7 +77,13 @@ const error = Astro.url.searchParams.get("error");
           <button class="btn btn-secondary btn-small" type="button" data-theme-toggle>
             Theme: System
           </button>
-          <a class="btn btn-secondary btn-small" href="/">
+          {auth && (
+            <span class="hint admin-user-name">
+              {auth.name}
+              {auth.email ? ` · ${auth.email}` : ""}
+            </span>
+          )}
+          <a class="btn btn-secondary btn-small" href={league ? `/l/${league.slug}/` : "/"}>
             View public site
           </a>
           <button

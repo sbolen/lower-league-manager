@@ -6,7 +6,8 @@ import { playersToCsv, type PlayerExportRow } from "../../../lib/export/tables";
 
 export const prerender = false;
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
+  const leagueId = locals.league?.id ?? 1;
   const rows = await dbAll<{
     first_name: string;
     last_name: string;
@@ -22,7 +23,9 @@ export const GET: APIRoute = async () => {
     `SELECT first_name, last_name, display_name, slug, position, is_active,
             photo_url, photo_consent, bio
      FROM players
+     WHERE league_id = ?
      ORDER BY last_name, first_name`,
+    leagueId,
   );
   const exportRows: PlayerExportRow[] = rows.map((row) => ({
     firstName: row.first_name,

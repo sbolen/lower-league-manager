@@ -6,12 +6,15 @@ import { adminRedirectUrl } from "../../../lib/admin";
 import { parseTeamForm, type TeamFormValues } from "../../../lib/admin-forms";
 import { saveTeamCrest, validateCrestUpload } from "../../../lib/crests";
 import { dbAll } from "../../../lib/db";
+import { ensureUniqueSlugForLeague } from "../../../lib/tenancy";
 import { isUniqueConstraintError } from "../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 const venues = await dbAll<{ id: number; name: string }>(
   db,
-  "SELECT id, name FROM venues ORDER BY name",
+  "SELECT id, name FROM venues WHERE league_id = ? ORDER BY name",
+  leagueId,
 );
 
 let errors: string[] = [];
@@ -34,13 +37,15 @@ if (Astro.request.method === "POST") {
   }
 
   if (errors.length === 0) {
+    values.slug = await ensureUniqueSlugForLeague(db, "teams", values.slug, leagueId);
     try {
       const result = await db
         .prepare(
-          `INSERT INTO teams (name, slug, short_name, home_venue_id, notes)
-           VALUES (?, ?, ?, ?, ?)`,
+          `INSERT INTO teams (league_id, name, slug, short_name, home_venue_id, notes)
+           VALUES (?, ?, ?, ?, ?, ?)`,
         )
         .bind(
+          leagueId,
           values.name,
           values.slug,
           values.short_name || null,
@@ -81,7 +86,9 @@ const teams = await dbAll<{
           (SELECT tc.updated_at FROM team_crests tc WHERE tc.team_id = t.id) AS crest_updated_at
    FROM teams t
    LEFT JOIN venues v ON v.id = t.home_venue_id
+   WHERE t.league_id = ?
    ORDER BY t.name`,
+  leagueId,
 );
 ---
 

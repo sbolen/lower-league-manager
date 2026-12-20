@@ -3,7 +3,9 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { env } from "cloudflare:workers";
 import { listLiveMatchSummaries } from "../../lib/live";
 
-const liveMatches = await listLiveMatchSummaries(env.DB);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const liveMatches = await listLiveMatchSummaries(env.DB, leagueId);
 const liveCount = liveMatches.length;
 ---
 
@@ -17,12 +19,13 @@ const liveCount = liveMatches.length;
 
   {liveCount === 0 ? (
     <p class="empty-state">
-      No matches are live right now. <a href="/fixtures">Browse fixtures and results</a>.
+      No matches are live right now.{" "}
+      <a href={`${basePath}/fixtures`}>Browse fixtures and results</a>.
     </p>
   ) : (
     <div class="stack">
       {liveMatches.map((match) => (
-        <a class="action-tile" href={`/live/${match.id}`}>
+        <a class="action-tile" href={`${basePath}/live/${match.id}`}>
           <strong>
             {match.homeTeamName} {match.homeScore}–{match.awayScore} {match.awayTeamName}
           </strong>

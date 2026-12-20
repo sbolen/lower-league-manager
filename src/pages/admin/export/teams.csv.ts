@@ -6,7 +6,8 @@ import { teamsToCsv, type TeamExportRow } from "../../../lib/export/tables";
 
 export const prerender = false;
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
+  const leagueId = locals.league?.id ?? 1;
   const rows = await dbAll<{
     name: string;
     slug: string;
@@ -18,7 +19,9 @@ export const GET: APIRoute = async () => {
     `SELECT t.name, t.slug, t.short_name, v.name AS home_venue_name, t.notes
      FROM teams t
      LEFT JOIN venues v ON v.id = t.home_venue_id
+     WHERE t.league_id = ?
      ORDER BY t.name`,
+    leagueId,
   );
   const exportRows: TeamExportRow[] = rows.map((row) => ({
     name: row.name,

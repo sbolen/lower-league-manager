@@ -1,0 +1,136 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { dbAll } from "../../../lib/db";
+import { submissionStatusLabel } from "../../../lib/submissions";
+import { formatKickoff } from "../../../lib/validation";
+
+const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
+
+const submissions = await dbAll<{
+  id: number;
+  status: string;
+  home_score: number;
+  away_score: number;
+  submitted_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  home_team_name: string;
+  away_team_name: string;
+  competition_name: string;
+  season_name: string;
+  kickoff_at: string;
+  submitting_team_name: string;
+  submitter_name: string | null;
+  stat_count: number;
+}>(
+  db,
+  `SELECT ms.id, ms.status, ms.home_score, ms.away_score, ms.submitted_at, ms.reviewed_at,
+          ms.review_note,
+          ht.name AS home_team_name, at.name AS away_team_name,
+          c.name AS competition_name, s.name AS season_name, m.kickoff_at,
+          t.name AS submitting_team_name, u.name AS submitter_name,
+          (SELECT COUNT(*) FROM match_submission_player_stats sps WHERE sps.submission_id = ms.id) AS stat_count
+   FROM match_submissions ms
+   JOIN matches m ON m.id = ms.match_id
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   JOIN teams t ON t.id = ms.team_id
+   LEFT JOIN users u ON u.id = ms.submitted_by_user_id
+   WHERE s.league_id = ?
+   ORDER BY CASE ms.status WHEN 'pending' THEN 0 ELSE 1 END, ms.submitted_at DESC`,
+  leagueId,
+);
+const pendingCount = submissions.filter((submission) => submission.status === "pending").length;
+---
+
+<AdminLayout title="Match reports" active="submissions">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">Match reports</h1>
+      <p>
+        Scores and box scores submitted by club volunteers. Approve a report to publish its score
+        and player stats to the official standings and league-wide totals.
+      </p>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    {pendingCount > 0 && (
+      <p class="callout">
+        <strong>{pendingCount}</strong> match report{pendingCount === 1 ? "" : "s"} waiting for
+        review.
+      </p>
+    )}
+
+    {submissions.length === 0 ? (
+      <p class="empty-state">
+        No match reports have been submitted yet. Add club volunteers on the
+        <a href="/admin/volunteers">Volunteers</a> page so they can enter scores and box scores for
+        their teams.
+      </p>
+    ) : (
+      <div class="table-wrap">
+        <table class="data-table" aria-label="Club match reports">
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Match</th>
+              <th scope="col">Kickoff</th>
+              <th scope="col">Submitted by</th>
+              <th scope="col">Score</th>
+              <th scope="col" class="numeric">
+                Players
+              </th>
+              <th scope="col" class="actions">
+                Review
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {submissions.map((submission) => (
+              <tr>
+                <td>
+                  <span class:list={["badge", submission.status === "pending" && "badge-accent"]}>
+                    {submissionStatusLabel(submission.status)}
+                  </span>
+                </td>
+                <td>
+                  <a href={`/admin/submissions/${submission.id}`}>
+                    {submission.home_team_name} vs {submission.away_team_name}
+                  </a>
+                  <br />
+                  <span class="hint">
+                    {submission.season_name} — {submission.competition_name} · submitted for{" "}
+                    {submission.submitting_team_name}
+                  </span>
+                </td>
+                <td>{formatKickoff(submission.kickoff_at)}</td>
+                <td>
+                  {submission.submitter_name ?? "Unknown"}
+                  <br />
+                  <span class="hint">{formatKickoff(submission.submitted_at)}</span>
+                </td>
+                <td>
+                  {submission.home_score}–{submission.away_score}
+                </td>
+                <td class="numeric">{submission.stat_count}</td>
+                <td class="actions">
+                  <a
+                    class="btn btn-secondary btn-small"
+                    href={`/admin/submissions/${submission.id}`}
+                  >
+                    {submission.status === "pending" ? "Review" : "View"}
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+</AdminLayout>

@@ -4,8 +4,9 @@ import { getSeasonFixtures, resolveSeasonBySlug } from "../../../lib/public-data
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ url }) => {
-  const season = await resolveSeasonBySlug(env.DB, url.searchParams.get("season"));
+export const GET: APIRoute = async ({ url, locals }) => {
+  const leagueId = locals.publicLeague?.id ?? 1;
+  const season = await resolveSeasonBySlug(env.DB, url.searchParams.get("season"), leagueId);
   if (!season) {
     return Response.json(
       { error: "No season data is available." },
@@ -17,6 +18,7 @@ export const GET: APIRoute = async ({ url }) => {
     season,
     url.searchParams.get("team"),
     url.searchParams.get("opponent"),
+    leagueId,
   );
   return Response.json(
     {

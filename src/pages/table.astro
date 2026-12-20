@@ -7,7 +7,9 @@ import { env } from "cloudflare:workers";
 import { getStandingsForCompetition, resolvePublicContext } from "../lib/public-data";
 
 const db = env.DB;
-const context = await resolvePublicContext(db, Astro.url);
+const leagueId = Astro.locals.publicLeague?.id ?? 1;
+const basePath = Astro.locals.basePath ?? "";
+const context = await resolvePublicContext(db, Astro.url, leagueId);
 
 const columns = [
   { key: "played", label: "Played" },
@@ -36,11 +38,11 @@ const standings =
 const hasNoResults = standings.length > 0 && standings.every((row) => row.played === 0);
 const resetColumnsHref =
   context.season && context.competition
-    ? `/table?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
-    : "/table";
+    ? `${basePath}/table?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    : `${basePath}/table`;
 const standingsCsvHref =
   context.season && context.competition
-    ? `/api/public/standings.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
+    ? `${basePath}/api/public/standings.csv?season=${encodeURIComponent(context.season.slug)}&competition=${encodeURIComponent(context.competition.slug)}`
     : null;
 ---
 
@@ -74,7 +76,7 @@ const standingsCsvHref =
         season={context.season}
         competitions={context.competitions}
         competition={context.competition}
-        actionPath="/table"
+        actionPath={`${basePath}/table`}
       />
 
       {!context.competition ? (
@@ -83,7 +85,7 @@ const standingsCsvHref =
         <div class="stack-lg">
           <details class="panel">
             <summary>Choose columns</summary>
-            <form class="stack" method="get" action="/table">
+            <form class="stack" method="get" action={`${basePath}/table`}>
               <input type="hidden" name="season" value={context.season?.slug ?? ""} />
               <input type="hidden" name="competition" value={context.competition.slug} />
               <input type="hidden" name="columns_submitted" value="1" />
@@ -169,7 +171,9 @@ const standingsCsvHref =
                       </td>
                       <td data-sort-value={row.teamName.toLowerCase()}>
                         {row.teamSlug ? (
-                          <a href={`/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}>
+                          <a
+                            href={`${basePath}/teams/${row.teamSlug}?season=${context.season?.slug ?? ""}`}
+                          >
                             {row.teamName}
                           </a>
                         ) : (

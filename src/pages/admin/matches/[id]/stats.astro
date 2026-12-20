@@ -12,6 +12,7 @@ import {
 } from "../../../../lib/validation";
 
 const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
 const matchId = parsePositiveInteger(Astro.params.id ?? "");
 
 if (matchId === null) {
@@ -42,8 +43,9 @@ const match = await dbFirst<MatchRow>(
    JOIN seasons s ON s.id = c.season_id
    JOIN teams ht ON ht.id = m.home_team_id
    JOIN teams at ON at.id = m.away_team_id
-   WHERE m.id = ?`,
+   WHERE m.id = ? AND s.league_id = ?`,
   matchId,
+  leagueId,
 );
 
 if (!match) {

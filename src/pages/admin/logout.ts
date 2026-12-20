@@ -1,10 +1,10 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { destroyAdminSession, serializeClearSessionCookie } from "../../lib/auth";
+import { destroyAuthSession, serializeClearSessionCookie } from "../../lib/auth";
 
 export const POST: APIRoute = async ({ locals, url }) => {
-  if (locals.adminSession) {
-    await destroyAdminSession(env.DB, locals.adminSession.tokenHash);
+  if (locals.auth) {
+    await destroyAuthSession(env.DB, locals.auth);
   }
   const headers = new Headers();
   headers.set("Location", "/admin/login");

@@ -1,0 +1,355 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminRedirectUrl } from "../../../lib/admin";
+import { dbAll, dbFirst } from "../../../lib/db";
+import { getDisplayName } from "../../../lib/public-data";
+import {
+  approveSubmission,
+  rejectSubmission,
+  submissionStatusLabel,
+} from "../../../lib/submissions";
+import { formatKickoff, parsePositiveInteger, textValue } from "../../../lib/validation";
+
+const db = env.DB;
+const leagueId = Astro.locals.league?.id ?? 1;
+const auth = Astro.locals.auth;
+const submissionId = parsePositiveInteger(Astro.params.id ?? "");
+
+if (submissionId === null) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/submissions", { error: "Match report not found." }),
+    303,
+  );
+}
+
+const submission = await dbFirst<{
+  id: number;
+  match_id: number;
+  team_id: number;
+  status: string;
+  home_score: number;
+  away_score: number;
+  submitted_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  matchweek: number | null;
+  kickoff_at: string;
+  home_team_id: number;
+  away_team_id: number;
+  home_team_name: string;
+  away_team_name: string;
+  home_score_official: number | null;
+  away_score_official: number | null;
+  match_status: string;
+  competition_name: string;
+  season_name: string;
+  submitting_team_name: string;
+  submitter_name: string | null;
+  reviewer_name: string | null;
+}>(
+  db,
+  `SELECT ms.id, ms.match_id, ms.team_id, ms.status, ms.home_score, ms.away_score,
+          ms.submitted_at, ms.reviewed_at, ms.review_note,
+          m.matchweek, m.kickoff_at, m.home_team_id, m.away_team_id,
+          ht.name AS home_team_name, at.name AS away_team_name,
+          m.home_score AS home_score_official, m.away_score AS away_score_official,
+          m.status AS match_status,
+          c.name AS competition_name, s.name AS season_name,
+          t.name AS submitting_team_name,
+          u.name AS submitter_name, ru.name AS reviewer_name
+   FROM match_submissions ms
+   JOIN matches m ON m.id = ms.match_id
+   JOIN competitions c ON c.id = m.competition_id
+   JOIN seasons s ON s.id = c.season_id
+   JOIN teams ht ON ht.id = m.home_team_id
+   JOIN teams at ON at.id = m.away_team_id
+   JOIN teams t ON t.id = ms.team_id
+   LEFT JOIN users u ON u.id = ms.submitted_by_user_id
+   LEFT JOIN users ru ON ru.id = ms.reviewed_by_user_id
+   WHERE ms.id = ? AND s.league_id = ?`,
+  submissionId,
+  leagueId,
+);
+
+if (!submission) {
+  return Astro.redirect(
+    adminRedirectUrl("/admin/submissions", { error: "Match report not found." }),
+    303,
+  );
+}
+
+const stats = await dbAll<{
+  player_id: number;
+  first_name: string;
+  last_name: string;
+  display_name: string | null;
+  started: number;
+  minutes_played: number;
+  goals: number;
+  assists: number;
+  yellow_cards: number;
+  red_cards: number;
+  clean_sheet: number;
+  goals_conceded: number;
+}>(
+  db,
+  `SELECT sps.player_id, p.first_name, p.last_name, p.display_name, sps.started,
+          sps.minutes_played, sps.goals, sps.assists, sps.yellow_cards, sps.red_cards,
+          sps.clean_sheet, sps.goals_conceded
+   FROM match_submission_player_stats sps
+   JOIN players p ON p.id = sps.player_id
+   WHERE sps.submission_id = ?
+   ORDER BY sps.started DESC, sps.goals DESC, p.last_name, p.first_name`,
+  submissionId,
+);
+
+const otherPending = await dbAll<{
+  id: number;
+  team_name: string;
+  home_score: number;
+  away_score: number;
+}>(
+  db,
+  `SELECT ms.id, t.name AS team_name, ms.home_score, ms.away_score
+   FROM match_submissions ms
+   JOIN teams t ON t.id = ms.team_id
+   WHERE ms.match_id = ? AND ms.id <> ? AND ms.status = 'pending'`,
+  submission.match_id,
+  submissionId,
+);
+
+let errors: string[] = [];
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("_action") ?? "");
+  const note = textValue(form.get("review_note")) || null;
+  const reviewerUserId = auth?.userId ?? null;
+
+  if (action === "approve") {
+    const result = await approveSubmission(db, {
+      submissionId,
+      reviewerUserId,
+      leagueId,
+    });
+    if (result.ok) {
+      return Astro.redirect(
+        adminRedirectUrl("/admin/submissions", {
+          notice: "Match report approved and published to the league table and stats.",
+        }),
+        303,
+      );
+    }
+    errors.push(result.error);
+  } else if (action === "reject") {
+    const result = await rejectSubmission(db, {
+      submissionId,
+      reviewerUserId,
+      leagueId,
+      note,
+    });
+    if (result.ok) {
+      return Astro.redirect(
+        adminRedirectUrl(`/admin/submissions/${submissionId}`, {
+          notice: "Match report returned to the club for changes.",
+        }),
+        303,
+      );
+    }
+    errors.push(result.error);
+  }
+}
+
+const submittingSide =
+  submission.team_id === submission.home_team_id
+    ? submission.home_team_name
+    : submission.away_team_name;
+---
+
+<AdminLayout title="Review match report" active="submissions">
+  <div class="page-header">
+    <div>
+      <h1 class="admin-title">
+        {submission.home_team_name} vs {submission.away_team_name}
+      </h1>
+      <p>
+        {submission.season_name} — {submission.competition_name} ·{" "}
+        {formatKickoff(submission.kickoff_at)}
+      </p>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-secondary" href="/admin/submissions">
+        Back to match reports
+      </a>
+      <a class="btn btn-secondary" href={`/admin/matches/${submission.match_id}`}>
+        Open fixture
+      </a>
+    </div>
+  </div>
+
+  <div class="stack-lg">
+    {errors.length > 0 && (
+      <div class="banner banner-error" role="alert">
+        {errors.map((message) => (
+          <p>{message}</p>
+        ))}
+      </div>
+    )}
+
+    <section class="panel stack" aria-labelledby="report-summary-heading">
+      <h2 id="report-summary-heading">Reported result</h2>
+      <p>
+        <span class:list={["badge", submission.status === "pending" && "badge-accent"]}>
+          {submissionStatusLabel(submission.status)}
+        </span>
+      </p>
+      <dl class="detail-list">
+        <dt>Submitting club</dt>
+        <dd>{submission.submitting_team_name}</dd>
+        <dt>Reported score</dt>
+        <dd>
+          <strong>
+            {submission.home_score}–{submission.away_score}
+          </strong>{" "}
+          ({submittingSide} supplied the box score)
+        </dd>
+        <dt>Official result currently</dt>
+        <dd>
+          {submission.match_status === "completed" &&
+          submission.home_score_official !== null &&
+          submission.away_score_official !== null
+            ? `${submission.home_score_official}–${submission.away_score_official}`
+            : `No official result (${submission.match_status})`}
+        </dd>
+        <dt>Submitted by</dt>
+        <dd>
+          {submission.submitter_name ?? "Unknown"} · {formatKickoff(submission.submitted_at)}
+        </dd>
+        {submission.reviewed_at && (
+          <>
+            <dt>Last reviewed</dt>
+            <dd>
+              {submission.reviewer_name ?? "League admin"} · {formatKickoff(submission.reviewed_at)}
+            </dd>
+          </>
+        )}
+        {submission.review_note && (
+          <>
+            <dt>Review note</dt>
+            <dd>{submission.review_note}</dd>
+          </>
+        )}
+      </dl>
+
+      {otherPending.length > 0 && submission.status === "pending" && (
+        <p class="callout">
+          The other club has also submitted a pending report for this match:
+          {otherPending.map((other) => (
+            <>
+              {" "}
+              <a href={`/admin/submissions/${other.id}`}>
+                {other.team_name} ({other.home_score}–{other.away_score})
+              </a>
+              .
+            </>
+          ))}
+          Approving this report updates the official score; review any conflicting report
+          separately.
+        </p>
+      )}
+
+      {submission.status === "pending" && (
+        <div class="form-actions">
+          <form method="post">
+            <input type="hidden" name="_action" value="approve" />
+            <button class="btn btn-primary" type="submit">
+              Approve &amp; publish
+            </button>
+          </form>
+        </div>
+      )}
+
+      {submission.status === "pending" && (
+        <form class="stack" method="post">
+          <input type="hidden" name="_action" value="reject" />
+          <div class="field">
+            <label for="review_note">Note for the club (optional)</label>
+            <textarea
+              class="form-control"
+              id="review_note"
+              name="review_note"
+              rows="2"
+              placeholder="Explain what needs fixing, e.g. missing goalscorer"
+            ></textarea>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-danger" type="submit">
+              Return for changes
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+
+    <section class="panel stack" aria-labelledby="report-stats-heading">
+      <h2 id="report-stats-heading">Submitted box score — {submission.submitting_team_name}</h2>
+      {stats.length === 0 ? (
+        <p class="empty-state">No player stats were included with this report.</p>
+      ) : (
+        <div class="table-wrap">
+          <table class="data-table" aria-label="Submitted player box score">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col" class="checkbox-cell">
+                  Started
+                </th>
+                <th scope="col" class="numeric">
+                  Min
+                </th>
+                <th scope="col" class="numeric">
+                  G
+                </th>
+                <th scope="col" class="numeric">
+                  A
+                </th>
+                <th scope="col" class="numeric">
+                  YC
+                </th>
+                <th scope="col" class="numeric">
+                  RC
+                </th>
+                <th scope="col" class="checkbox-cell">
+                  CS
+                </th>
+                <th scope="col" class="numeric">
+                  GA
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((stat) => (
+                <tr>
+                  <td>{getDisplayName(stat)}</td>
+                  <td class="checkbox-cell">{stat.started === 1 ? "Yes" : "—"}</td>
+                  <td class="numeric">{stat.minutes_played}</td>
+                  <td class="numeric">{stat.goals}</td>
+                  <td class="numeric">{stat.assists}</td>
+                  <td class="numeric">{stat.yellow_cards}</td>
+                  <td class="numeric">{stat.red_cards}</td>
+                  <td class="checkbox-cell">{stat.clean_sheet === 1 ? "Yes" : "—"}</td>
+                  <td class="numeric">{stat.goals_conceded}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p class="hint">
+        Only the submitting club's side of the box score is included. The other club can submit its
+        own report, or a league admin can complete both sides from the match's box score page.
+      </p>
+    </section>
+  </div>
+</AdminLayout>

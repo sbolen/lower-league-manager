@@ -7,8 +7,9 @@ import { getDisplayName, resolveSeasonBySlug } from "../../../lib/public-data";
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ url }) => {
-  const season = await resolveSeasonBySlug(env.DB, url.searchParams.get("season"));
+export const GET: APIRoute = async ({ url, locals }) => {
+  const leagueId = locals.league?.id ?? 1;
+  const season = await resolveSeasonBySlug(env.DB, url.searchParams.get("season"), leagueId);
   if (!season) {
     return new Response("No season data is available.", {
       status: 404,
